@@ -85,7 +85,7 @@ The owner asked for a premium, modern, easy-to-use redesign of every page, with 
    - "عندي العقار ده" directly on match results ✅ (7 October 2026; opens the offer form pre-filled with size and price from the matching form)
    - fix the offer form wording ✅ (seller-specific notes hint)
    - polished dialogs, FAQ, footer and mobile, with photos ✅ (25 November 2026: request dialog now tells sellers the buyer's details are private (it showed the buyer's privacy note); FAQ intro line, clearer questions, out-of-date "demo" answers replaced; footer with readable tagline, site links and a divider; phone layout checked at 375 px). Checked in the browser preview, not yet by the owner on a real phone
-3. **Admin dashboard** restyled with the same system.
+3. **Admin dashboard** restyled with the same system. ✅ Built 28 November 2026: big display headings per tab, underline tabs, solid blue active chips, the category colour edge on buyer requests, colour bar on the detail panel, decision buttons pinned at the bottom of a long request, wider offers table, branded login (blue panel + tagline), phone layout with "Back to list". No features changed. Checked in the preview (light, dark, phone) with sample data, since there is no HubSpot key or database locally; not yet seen by the owner on the live admin.
 4. **Testing:** every flow (buyer request → approve, offer, keep looking, broker, language, theme), phone, tablet and desktop, keyboard and reduced motion; build and commit.
 
 **Owner decisions for Phase 2 (4 October 2026):**

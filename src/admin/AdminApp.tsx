@@ -1,11 +1,11 @@
 'use client';
 // Team admin: Buyers (wishlist approvals) and Sellers (offers). All data comes from /api/admin/* (HubSpot-backed).
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {Check,X,MessageSquare,ExternalLink,LogOut,RefreshCw,Search,MapPin,Phone,LockKeyhole,Eye,RotateCcw,Save,Send,Users,Home,UserRound,KeyRound,Ban,Mail,Sparkles} from 'lucide-react';
+import {Check,X,MessageSquare,ExternalLink,LogOut,RefreshCw,Search,MapPin,Phone,LockKeyhole,Eye,RotateCcw,Save,Send,Users,Home,UserRound,KeyRound,Ban,Mail,Sparkles,ArrowLeft} from 'lucide-react';
 import {label} from '../content';
 import PropertyIcon from '../PropertyIcon';
 import BrandLogo from '../BrandLogo';
-import {propertyTypes,type Demand} from '../data';
+import {propertyTypes,catOf,type Demand} from '../data';
 import './admin.css';
 import ThemeToggle from '../ThemeToggle';
 
@@ -50,17 +50,26 @@ export default function AdminApp(){
 
 function Login({configured,onDone}:{configured:boolean;onDone:()=>void}){
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- if(!configured)return <div className="adm-center"><div className="adm-card adm-login"><h1>Team admin</h1><p>The admin is not set up yet: add an <code>ADMIN_PASSWORD</code> of at least 12 characters to the server settings (<code>.dev.vars</code> locally).</p></div></div>;
- return <div className="adm-center"><form className="adm-card adm-login" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('');
+ // Blue brand panel beside the form, like the wizard's blue panel on the public page.
+ const side=<div className="adm-login-side"><span className="adm-brand" role="img" aria-label="belmazad.com"><BrandLogo lang="en"/></span><h2>Buyer requests, seller offers and accounts, in one place.</h2><p lang="ar" dir="rtl">السوق في إيدك.</p></div>;
+ if(!configured)return <div className="adm-center"><div className="adm-login-wrap">{side}<div className="adm-login"><h1>Team admin</h1><p>The admin is not set up yet: add an <code>ADMIN_PASSWORD</code> of at least 12 characters to the server settings (<code>.env.local</code> locally).</p></div></div></div>;
+ return <div className="adm-center"><div className="adm-login-wrap">{side}<form className="adm-login" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('');
   try{await api('/api/admin/session',{method:'POST',body:JSON.stringify({name:f.get('name'),password:f.get('password')})});onDone();}
   catch(err){const s=(err as {status?:number}).status;setError(s===429?'Too many attempts. Wait 15 minutes and try again.':s===400?'Enter your name.':'Wrong password.');}
   finally{setBusy(false);}}}>
-  <span className="adm-brand" role="img" aria-label="belmazad.com"><BrandLogo lang="en"/></span><h1>Team admin</h1><p>Your name is recorded on every approval you make.</p>
+  <h1>Team admin</h1><p>Your name is recorded on every approval you make.</p>
   <label>Your name<input name="name" autoComplete="name" required minLength={2}/></label>
   <label>Team password<input name="password" type="password" autoComplete="current-password" required/></label>
   {error&&<p className="adm-error" role="alert">{error}</p>}
-  <button className="adm-btn primary" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form></div>;
+  <button className="adm-btn primary" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form></div></div>;
 }
+
+// Page title for each tab: big display type, as on the public site.
+const Heading=({title,text}:{title:string;text:string})=><div className="adm-heading"><h1>{title}</h1><p>{text}</p></div>;
+// Phones: the list and the detail stack, so selecting an item scrolls down to it (below the sticky header) and
+// "Back to list" returns to the top.
+const showDetail=()=>{if(!window.matchMedia('(max-width:900px)').matches)return;setTimeout(()=>{const el=document.querySelector('.adm-detail,.adm-placeholder'),top=document.querySelector('.adm-top')?.getBoundingClientRect().height??0;if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-top-12,behavior:'smooth'});},60);};
+const BackToList=({onBack}:{onBack:()=>void})=><button className="adm-link adm-back" onClick={()=>{onBack();window.scrollTo({top:0,behavior:'smooth'});}}><ArrowLeft size={15}/>Back to list</button>;
 
 const AccountLink=({account,open}:{account:AccountRef;open:(id:number)=>void})=>account?<div><dt>Website account</dt><dd><button className="adm-link" onClick={()=>open(account.id)}><UserRound size={13}/>{account.email}</button></dd></div>:null;
 
@@ -73,19 +82,20 @@ function Buyers({onAuthLost,openAccount}:{onAuthLost:()=>void;openAccount:(id:nu
  const list=(data?.buyers??[]).filter(b=>(filter==='all'||b.status===filter)&&(!query||`${b.ref} ${b.name} ${b.phone} ${b.original.type} ${b.original.locations} ${en(b.publicPost.type)} ${b.publicPost.locations.map(en).join(' ')}`.toLowerCase().includes(query.toLowerCase())));
  const current=data?.buyers.find(b=>b.contactId===selected)??null;
  return <main className="adm-main">
+  <Heading title="Buyer requests" text="Review what buyers sent. Only approved requests appear on the website, without names or numbers."/>
   <div className="adm-bar"><div className="adm-chips">{(['pending','approved','changes_requested','rejected','all'] as const).map(s=><button key={s} aria-pressed={filter===s} className={`chip ${s} ${filter===s?'on':''}`} onClick={()=>setFilter(s)}>{s==='all'?'All':STATUS[s]} <b>{counts[s]??0}</b></button>)}</div>
    <label className="adm-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name, phone, ref, area…" aria-label="Search requests"/></label>
    <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button></div>
   {error&&<p className="adm-error" role="alert">{error}</p>}
   <div className="adm-split">
-   <ul className="adm-list" aria-label="Buyer requests">{!data?<li className="adm-empty">Loading requests…</li>:!list.length?<li className="adm-empty">No requests here.</li>:list.map(b=><li key={b.contactId}><button className={selected===b.contactId?'on':''} onClick={()=>setSelected(b.contactId)}>
+   <ul className="adm-list" aria-label="Buyer requests">{!data?<li className="adm-empty">Loading requests…</li>:!list.length?<li className="adm-empty">No requests here.</li>:list.map(b=><li key={b.contactId}><button className={selected===b.contactId?'on':''} data-cat={catOf(b.publicPost.type)} onClick={()=>{setSelected(b.contactId);showDetail();}}>
     <span className="row1"><strong>{en(b.publicPost.type)} · {b.publicPost.locations.map(en).join(', ')}</strong><span className={`badge ${b.status}`}>{STATUS[b.status]}</span></span>
     <span className="row2">{b.name} · {b.ref} · {date(b.createdAt)}{b.fromWebsite&&' · website'}</span>{b.broker&&<span><BrokerBadge company={b.broker.company}/></span>}{b.warning&&<span className="row3">⚠ {b.warning}</span>}</button></li>)}</ul>
-   {current?<BuyerDetail key={current.contactId+current.status+current.reviewedAt} b={current} options={data!.options} onChanged={load} onAuthLost={onAuthLost} openAccount={openAccount}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select a request to review it.</p></div>}
+   {current?<BuyerDetail key={current.contactId+current.status+current.reviewedAt} b={current} options={data!.options} onChanged={load} onAuthLost={onAuthLost} openAccount={openAccount} onBack={()=>setSelected(null)}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select a request to review it.</p></div>}
   </div></main>;
 }
 
-function BuyerDetail({b,options,onChanged,onAuthLost,openAccount}:{b:Buyer;options:{locations:string[];features:string[]};onChanged:()=>void;onAuthLost:()=>void;openAccount:(id:number)=>void}){
+function BuyerDetail({b,options,onChanged,onAuthLost,openAccount,onBack}:{b:Buyer;options:{locations:string[];features:string[]};onChanged:()=>void;onAuthLost:()=>void;openAccount:(id:number)=>void;onBack:()=>void}){
  const [f,setF]=useState<Fields>(fieldsOf(b.publicPost));const [dirty,setDirty]=useState(false);const [comment,setComment]=useState('');
  const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);const [lang,setLang]=useState<'ar'|'en'>('ar');const [locQuery,setLocQuery]=useState('');
  const set=(p:Partial<Fields>)=>{setF(v=>({...v,...p}));setDirty(true);};
@@ -101,7 +111,8 @@ function BuyerDetail({b,options,onChanged,onAuthLost,openAccount}:{b:Buyer;optio
   finally{setBusy('');}
  }
  const toggle=(arr:string[],k:string)=>arr.includes(k)?arr.filter(x=>x!==k):[...arr,k];
- return <section className="adm-card adm-detail" aria-label={`Request ${b.ref}`}>
+ return <section className="adm-card adm-detail" data-cat={catOf(b.publicPost.type)} aria-label={`Request ${b.ref}`}>
+  <BackToList onBack={onBack}/>
   <div className="adm-detail-head"><div><h2>{b.ref}</h2><span className={`badge ${b.status}`}>{STATUS[b.status]}</span>{b.edited&&<span className="badge edited">Edited by team</span>}{b.broker&&<> <BrokerBadge company={b.broker.company}/></>}</div>
    <a className="adm-btn" href={b.hubspotUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open in HubSpot</a></div>
   {b.warning&&<p className="adm-warn">⚠ {b.warning}. It was excluded automatically; approving will publish it anyway.</p>}
@@ -128,7 +139,7 @@ function BuyerDetail({b,options,onChanged,onAuthLost,openAccount}:{b:Buyer;optio
   <h3><MessageSquare size={15}/>Decision</h3>
   <label className="adm-comment">Comment <small>(required to reject or request changes; never shown publicly)</small><textarea rows={2} value={comment} onChange={e=>setComment(e.target.value)} maxLength={2000}/></label>
   {msg&&<p className={msg.ok?'adm-ok':'adm-error'} role={msg.ok?'status':'alert'}>{msg.text}</p>}
-  <div className="adm-actions">
+  <div className="adm-actions adm-sticky">
    <button className="adm-btn approve" disabled={!!busy} onClick={()=>act('approve')}><Check size={16}/>{busy==='approve'?'Approving…':'Approve and publish'}</button>
    <button className="adm-btn" disabled={!!busy} onClick={()=>act('changes')}><MessageSquare size={16}/>{busy==='changes'?'Sending…':'Request changes'}</button>
    <button className="adm-btn reject" disabled={!!busy} onClick={()=>act('reject')}><X size={16}/>{busy==='reject'?'Rejecting…':'Reject'}</button>
@@ -156,23 +167,25 @@ function Sellers({onAuthLost,openAccount}:{onAuthLost:()=>void;openAccount:(id:n
  const list=(data?.offers??[]).filter(o=>(stage==='all'||o.stageId===stage)&&(kind==='all'||o.kind===kind));
  const current=data?.offers.find(o=>o.id===selected)??null;
  return <main className="adm-main">
+  <Heading title="Seller offers" text="Offers on buyer requests and “keep looking” requests, with their stage in HubSpot."/>
   <div className="adm-bar"><div className="adm-chips"><button className={`chip ${stage==='all'?'on':''}`} aria-pressed={stage==='all'} onClick={()=>setStage('all')}>All <b>{data?.offers.length??0}</b></button>{data?.stages.map(s=><button key={s.id} aria-pressed={stage===s.id} className={`chip ${stage===s.id?'on':''}`} onClick={()=>setStage(s.id)}>{s.label} <b>{data.offers.filter(o=>o.stageId===s.id).length}</b></button>)}</div>
    <select className="adm-select" value={kind} onChange={e=>setKind(e.target.value as typeof kind)} aria-label="Offer type"><option value="all">All types</option><option value="offer">Offers on requests</option><option value="keep_looking">Keep looking</option></select>
    <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button></div>
   {error&&<p className="adm-error" role="alert">{error}</p>}
-  <div className="adm-split">
+  <div className="adm-split adm-split-table">
    <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th>Submitted</th><th>Buyer request</th><th>Seller / property</th><th>Price</th><th>Status</th></tr></thead>
-    <tbody>{!data?<tr><td colSpan={5} className="adm-empty">Loading offers…</td></tr>:!list.length?<tr><td colSpan={5} className="adm-empty">No offers here yet.</td></tr>:list.map(o=><tr key={o.id} className={selected===o.id?'on':''} onClick={()=>setSelected(o.id)} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter')setSelected(o.id);}}>
+    <tbody>{!data?<tr><td colSpan={5} className="adm-empty">Loading offers…</td></tr>:!list.length?<tr><td colSpan={5} className="adm-empty">No offers here yet.</td></tr>:list.map(o=><tr key={o.id} className={selected===o.id?'on':''} onClick={()=>{setSelected(o.id);showDetail();}} tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'){setSelected(o.id);showDetail();}}}>
      <td>{date(o.createdAt)}</td><td>{o.kind==='keep_looking'?<em>Keep looking (no request)</em>:<>{o.request?.ref}<br/><small>{o.request?.summary}</small></>}</td>
      <td>{o.seller.name}{o.brokerCompany&&<> <BrokerBadge company={o.brokerCompany}/></>}<br/><small>{o.property}{o.area?` · ${o.area.toLocaleString('en-US')} m²`:''}</small></td><td>{egp(o.price)}</td><td><span className="badge stage">{o.stage}</span></td></tr>)}</tbody></table></div>
-   {current?<OfferDetail key={current.id+current.stageId+current.notes} o={current} stages={data!.stages} onChanged={load} onAuthLost={onAuthLost} openAccount={openAccount}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select an offer to follow up.</p></div>}
+   {current?<OfferDetail key={current.id+current.stageId+current.notes} o={current} stages={data!.stages} onChanged={load} onAuthLost={onAuthLost} openAccount={openAccount} onBack={()=>setSelected(null)}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select an offer to follow up.</p></div>}
   </div></main>;
 }
 
-function OfferDetail({o,stages,onChanged,onAuthLost,openAccount}:{o:Offer;stages:Stage[];onChanged:()=>void;onAuthLost:()=>void;openAccount:(id:number)=>void}){
+function OfferDetail({o,stages,onChanged,onAuthLost,openAccount,onBack}:{o:Offer;stages:Stage[];onChanged:()=>void;onAuthLost:()=>void;openAccount:(id:number)=>void;onBack:()=>void}){
  const [notes,setNotes]=useState(o.notes);const [task,setTask]=useState('');const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
  async function run(kind:string,fn:()=>Promise<unknown>,ok:string){setBusy(kind);setMsg(null);try{await fn();setMsg({ok:true,text:ok});onChanged();}catch(e){if((e as {status?:number}).status===401)onAuthLost();else setMsg({ok:false,text:'Could not save to HubSpot. Try again.'});}finally{setBusy('');}}
  return <section className="adm-card adm-detail" aria-label="Offer">
+  <BackToList onBack={onBack}/>
   <div className="adm-detail-head"><div><h2>{o.kind==='keep_looking'?'Keep looking':`Offer on ${o.request?.ref}`}</h2><span className="badge stage">{o.stage}</span>{o.brokerCompany&&<> <BrokerBadge company={o.brokerCompany}/></>}</div><a className="adm-btn" href={o.hubspotUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open deal in HubSpot</a></div>
   <dl className="adm-private">
    <div><dt>Seller</dt><dd>{o.seller.name}{o.seller.url&&<> · <a href={o.seller.url} target="_blank" rel="noreferrer">HubSpot contact <ExternalLink size={12}/></a></>}</dd></div>
@@ -210,20 +223,21 @@ function Accounts({focus,onAuthLost}:{focus:number|null;onAuthLost:()=>void}){
  const list=(accounts??[]).filter(a=>match[filter](a)&&(!q||`${a.name} ${a.email} ${a.phone} ${a.company}`.toLowerCase().includes(q)));
  const current=accounts?.find(a=>a.id===selected)??null;
  return <main className="adm-main">
+  <Heading title="Website accounts" text="Every buyer and seller account, and everything it sent."/>
   <div className="adm-bar"><div className="adm-chips">{([['all','All'],['brokers','Brokers'],['requests','With requests'],['offers','With offers'],['disabled','Disabled']] as const).map(([k,name])=><button key={k} aria-pressed={filter===k} className={`chip ${filter===k?'on':''}`} onClick={()=>setFilter(k)}>{name} <b>{(accounts??[]).filter(match[k]).length}</b></button>)}</div>
    <label className="adm-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name, e-mail, phone, company…" aria-label="Search accounts"/></label>
    <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button></div>
   {error&&<p className="adm-error" role="alert">{error}</p>}
   <div className="adm-split">
-   <ul className="adm-list" aria-label="Accounts">{!accounts?<li className="adm-empty">Loading accounts…</li>:!list.length?<li className="adm-empty">No accounts here yet.</li>:list.map(a=><li key={a.id}><button className={selected===a.id?'on':''} onClick={()=>setSelected(a.id)}>
+   <ul className="adm-list" aria-label="Accounts">{!accounts?<li className="adm-empty">Loading accounts…</li>:!list.length?<li className="adm-empty">No accounts here yet.</li>:list.map(a=><li key={a.id}><button className={selected===a.id?'on':''} onClick={()=>{setSelected(a.id);showDetail();}}>
     <span className="row1"><strong>{a.name}</strong>{a.disabled&&<span className="badge rejected">Disabled</span>}</span>
     <span className="row2">{a.email} · <bdi dir="ltr">{a.phone}</bdi></span>
     <span className="row2">{plural(a.requests,'request')} · {plural(a.offers,'offer')} · joined {ms(a.createdAt)}</span>{a.broker&&<span><BrokerBadge company={a.company}/></span>}</button></li>)}</ul>
-   {current?<AccountDetail key={current.id+String(current.disabled)} a={current} onChanged={load} onAuthLost={onAuthLost}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select an account to see everything it sent.</p></div>}
+   {current?<AccountDetail key={current.id+String(current.disabled)} a={current} onChanged={load} onAuthLost={onAuthLost} onBack={()=>setSelected(null)}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select an account to see everything it sent.</p></div>}
   </div></main>;
 }
 
-function AccountDetail({a,onChanged,onAuthLost}:{a:Account;onChanged:()=>void;onAuthLost:()=>void}){
+function AccountDetail({a,onChanged,onAuthLost,onBack}:{a:Account;onChanged:()=>void;onAuthLost:()=>void;onBack:()=>void}){
  const [items,setItems]=useState<Tracked[]|null>(null);const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);const [temp,setTemp]=useState('');
  useEffect(()=>{api<{items:Tracked[]}>(`/api/admin/accounts/${a.id}`).then(d=>setItems(d.items)).catch(e=>{if((e as {status?:number}).status===401)onAuthLost();else setMsg({ok:false,text:'Could not load this account’s activity.'});});},[a.id,onAuthLost]);
  async function act(action:'reset'|'disable'|'enable'){
@@ -242,6 +256,7 @@ function AccountDetail({a,onChanged,onAuthLost}:{a:Account;onChanged:()=>void;on
   if(i.kind==='offer')return {title:`Offer on ${s.requestId??i.ref}`,facts:[area(s.size),price(s.price)],note:s.details};
   return {title:`Keep looking · ${en(s.type??'other')} · ${en(s.location??'')}`,facts:[area(s.size),price(s.price)],note:s.details};};
  return <section className="adm-card adm-detail" aria-label={`Account ${a.email}`}>
+  <BackToList onBack={onBack}/>
   <div className="adm-detail-head"><div><h2>{a.name}</h2>{a.disabled&&<span className="badge rejected">Disabled</span>}{a.broker&&<> <BrokerBadge company={a.company}/></>}</div>
    {a.hubspotUrl&&<a className="adm-btn" href={a.hubspotUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open in HubSpot</a>}</div>
   <h3><LockKeyhole size={15}/>Account (team only)</h3>
@@ -277,6 +292,7 @@ function AiUsage({onAuthLost}:{onAuthLost:()=>void}){
  const share=data&&data.budgetUsd>0?Math.min(100,Math.round(data.todayCostUsd/data.budgetUsd*100)):100;
  const capped=!!data&&data.todayCostUsd>=data.budgetUsd;
  return <main className="adm-main">
+  <Heading title="AI chat usage" text="Buyer-chat replies, tokens and estimated OpenAI spend per day. No message text is stored."/>
   <div className="adm-bar"><div className="adm-chips"><span className="chip">Model <b>{data?.model??'…'}</b></span><span className="chip">Daily cap <b>{data?(data.budgetUsd>0?usd(data.budgetUsd):'chat off'):'…'}</b></span><span className="chip">Last 30 days <b>{data?usd(total):'…'}</b></span></div>
    <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button></div>
   {error&&<p className="adm-error" role="alert">{error}</p>}

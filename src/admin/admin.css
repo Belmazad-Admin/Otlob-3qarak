@@ -58,3 +58,79 @@
 .adm-temp code{font-size:16px;font-weight:700;letter-spacing:.04em;user-select:all}
 .adm-private dd .adm-link{display:inline-flex;align-items:center;gap:4px;padding:0}/* AI chat usage tab */
 .adm-usage{margin-bottom:16px}.adm-meter{height:10px;border-radius:6px;background:var(--surface);border:1px solid var(--line);overflow:hidden}.adm-meter span{display:block;height:100%;background:var(--blue-fill)}.adm-meter.full span{background:var(--error)}
+
+/* ===== Phase 3 (November 2026): the admin in the public site's Swiss style =====
+   Big display headings, underline tabs, solid blue active states, the category colour edge from the request cards,
+   an always-visible decision bar, a branded login and a phone layout. Tokens only; no new colours. */
+.adm{background:var(--surface)}
+.adm h1,.adm h2,.adm h3,.adm-center h1,.adm-center h2{font-family:var(--font-display)}
+.adm-top{min-height:64px;padding-block:0;gap:28px}
+.adm-brand{display:inline-flex;align-items:center;gap:8px}
+.adm-tabs{align-self:stretch;padding:0;background:none;border:0;border-radius:0;gap:6px}
+.adm-tabs button{border-radius:0;padding:0 12px;border-bottom:3px solid transparent;margin-bottom:-1px;color:var(--muted);transition:color .15s,border-color .15s}
+.adm-tabs button:hover{color:var(--ink)}
+.adm-tabs button.on{background:none;box-shadow:none;color:var(--ink);border-bottom-color:var(--blue-fill)}
+.adm-tabs button.on svg{color:var(--blue)}
+.adm-main{padding:28px 32px 48px}
+.adm-heading{margin:0 0 20px}
+.adm-heading h1{font-size:clamp(28px,3.4vw,42px);line-height:1.1;letter-spacing:-.03em;margin:0}
+.adm-heading p{margin:8px 0 0;color:var(--muted);font-size:14px;max-width:70ch}
+.adm-bar{gap:12px;margin-bottom:16px}
+.chip{padding:6px 13px;transition:background-color .15s,border-color .15s,color .15s}
+.chip:hover{border-color:var(--blue)}
+.chip.on{background:var(--blue-fill);border-color:var(--blue-fill);color:var(--on-fill)}
+.chip.on b{color:var(--on-fill)}
+.adm-search,.adm-select{border-radius:var(--radius-sm)}
+.adm-search:focus-within{border-color:var(--blue);box-shadow:var(--ring)}
+.adm-btn{border-radius:var(--radius-sm);padding:10px 16px;font-size:14px;transition:background-color .15s,border-color .15s,color .15s}
+.adm-btn:focus-visible,.adm-link:focus-visible,.chip:focus-visible,.adm-tabs button:focus-visible,.adm-list button:focus-visible{outline:none;box-shadow:var(--ring)}
+.adm-btn.primary:hover{background:var(--blue-fill-hover);border-color:var(--blue-fill-hover)}
+.adm-btn:disabled{opacity:.55;cursor:not-allowed}
+.adm-card{border-radius:var(--radius-md)}
+/* List items carry the category colour edge of the public request cards (home / business / land). */
+.adm-list{gap:8px}
+.adm-list button{border-radius:6px;border-inline-start:6px solid var(--cat,var(--line));padding:12px 14px;transition:border-color .15s,box-shadow .15s}
+.adm-list button:hover{border-color:var(--cat,var(--blue))}
+.adm-list button.on{border-color:var(--cat,var(--blue));box-shadow:var(--ring)}
+.adm-list .row1{font-size:15px}
+/* Detail panel: colour bar on top, display-type title, sections separated by thin rules. */
+.adm-detail{gap:14px;border-top:4px solid var(--cat,var(--blue-fill));padding:24px}
+.adm-detail-head{flex-wrap:wrap}
+.adm-detail-head h2{font-size:26px;letter-spacing:-.02em;white-space:nowrap}
+.adm-detail h3{margin:8px 0 0;padding-top:16px;border-top:1px solid var(--line);color:var(--ink);font-size:15px}
+.adm-detail h3 svg{color:var(--blue)}
+.adm-detail-head+h3,.adm-warn+h3{border-top:0;padding-top:0}
+.adm-private{border-radius:var(--radius-sm);padding:14px 16px}
+.adm-private dt{text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.adm-editor input,.adm-editor select,.adm-comment textarea,.adm-comment select,.adm-field input,.adm-login input{border-radius:var(--radius-sm)}
+/* The decision buttons stay in view at the bottom of the panel while scrolling a long request. */
+.adm-sticky{position:sticky;bottom:0;z-index:2;margin:4px -24px -24px;padding:14px 24px;background:var(--white);border-top:1px solid var(--line);border-radius:0 0 var(--radius-md) var(--radius-md)}
+.adm-table-wrap{border-radius:var(--radius-md)}
+.adm-table th{text-transform:uppercase;letter-spacing:.04em}
+.adm-table td{padding:11px 12px}
+.adm-back{display:none;justify-self:start}
+/* Sellers: the offers table needs more width than a simple list. */
+.adm-split-table{grid-template-columns:minmax(0,1.3fr) minmax(360px,1fr)}
+.adm-split-table .adm-table td:first-child{white-space:nowrap}
+/* Login: blue brand panel + form, like the wizard on the public page. */
+.adm-login-wrap{width:min(880px,100%);display:grid;grid-template-columns:1fr 1fr;background:var(--white);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm)}
+.adm-login-side{display:flex;flex-direction:column;justify-content:space-between;gap:40px;padding:40px 36px;background:linear-gradient(150deg,var(--blue-fill),var(--deep-blue));color:var(--on-fill)}
+.adm-login-side h2{font-size:clamp(24px,2.6vw,32px);line-height:1.15;letter-spacing:-.02em;margin:0}
+.adm-login-side p{font-family:var(--font-display-ar),var(--font-arabic);font-size:22px;margin:0;color:var(--on-fill)}
+.adm-login-side .brand-logo .brand-logo-blue{display:none}.adm-login-side .brand-logo .brand-logo-white{display:block}
+.adm-login{width:auto;padding:40px 36px;gap:16px;align-content:center}
+.adm-login h1{font-size:32px;letter-spacing:-.02em;margin:0}
+.adm-login .adm-btn.primary{justify-content:center;padding:12px}
+@media(max-width:900px){
+ .adm-top{padding:10px 14px 0;gap:6px 12px}
+ .adm-tabs{order:3;width:100%;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding-inline:8px}
+ .adm-tabs button{padding:10px 10px 12px;white-space:nowrap}
+ .adm-main{padding:18px 14px 40px}
+ .adm-back{display:inline-flex}
+ .adm-split-table{grid-template-columns:1fr}
+ .adm-detail{padding:18px}
+ .adm-sticky{margin:4px -18px -18px;padding:12px 18px}
+ .adm-login-wrap{grid-template-columns:1fr}
+ .adm-login-side{gap:16px;padding:28px 24px}
+ .adm-login{padding:28px 24px}
+}
