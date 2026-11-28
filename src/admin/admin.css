@@ -121,6 +121,7 @@
 .adm-login{width:auto;padding:40px 36px;gap:16px;align-content:center}
 .adm-login h1{font-size:32px;letter-spacing:-.02em;margin:0}
 .adm-login .adm-btn.primary{justify-content:center;padding:12px}
+@media(prefers-reduced-motion:reduce){.adm *,.adm-center *{transition:none!important}}
 @media(max-width:900px){
  .adm-top{padding:10px 14px 0;gap:6px 12px}
  .adm-tabs{order:3;width:100%;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding-inline:8px}

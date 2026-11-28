@@ -6,6 +6,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Send,Sparkles,Check,RotateCcw} from 'lucide-react';
 import {content,label,type Lang} from '../content';
 import type {AssistantFields} from './buyerAssistant';
+import {scrollBehavior} from '../motion';
 
 type Turn={role:'user'|'assistant';text:string;filled?:string};
 
@@ -14,7 +15,7 @@ export default function BuyerChat({lang,onFields}:{lang:Lang;onFields:(fields:As
  const [enabled,setEnabled]=useState(false),[turns,setTurns]=useState<Turn[]>([]),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const log=useRef<HTMLDivElement>(null),box=useRef<HTMLTextAreaElement>(null);
  useEffect(()=>{fetch('/api/buyer-assistant',{cache:'no-store'}).then(r=>r.json() as Promise<{enabled?:boolean}>).then(d=>setEnabled(!!d.enabled)).catch(()=>setEnabled(false));},[]);
- useEffect(()=>{log.current?.scrollTo({top:log.current.scrollHeight,behavior:'smooth'});},[turns,busy]);
+ useEffect(()=>{log.current?.scrollTo({top:log.current.scrollHeight,behavior:scrollBehavior()});},[turns,busy]);
  if(!enabled)return null;
 
  const num=(n:number)=>new Intl.NumberFormat(lang==='ar'?'ar-EG':'en-EG',{maximumFractionDigits:1}).format(n);

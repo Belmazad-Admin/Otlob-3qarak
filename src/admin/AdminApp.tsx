@@ -8,6 +8,7 @@ import BrandLogo from '../BrandLogo';
 import {propertyTypes,catOf,type Demand} from '../data';
 import './admin.css';
 import ThemeToggle from '../ThemeToggle';
+import {scrollBehavior} from '../motion';
 
 type Status='pending'|'approved'|'changes_requested'|'rejected';
 type AccountRef={id:number;email:string}|null; // the website account behind a HubSpot contact, if any
@@ -68,8 +69,8 @@ function Login({configured,onDone}:{configured:boolean;onDone:()=>void}){
 const Heading=({title,text}:{title:string;text:string})=><div className="adm-heading"><h1>{title}</h1><p>{text}</p></div>;
 // Phones: the list and the detail stack, so selecting an item scrolls down to it (below the sticky header) and
 // "Back to list" returns to the top.
-const showDetail=()=>{if(!window.matchMedia('(max-width:900px)').matches)return;setTimeout(()=>{const el=document.querySelector('.adm-detail,.adm-placeholder'),top=document.querySelector('.adm-top')?.getBoundingClientRect().height??0;if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-top-12,behavior:'smooth'});},60);};
-const BackToList=({onBack}:{onBack:()=>void})=><button className="adm-link adm-back" onClick={()=>{onBack();window.scrollTo({top:0,behavior:'smooth'});}}><ArrowLeft size={15}/>Back to list</button>;
+const showDetail=()=>{if(!window.matchMedia('(max-width:900px)').matches)return;setTimeout(()=>{const el=document.querySelector('.adm-detail,.adm-placeholder'),top=document.querySelector('.adm-top')?.getBoundingClientRect().height??0;if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-top-12,behavior:scrollBehavior()});},60);};
+const BackToList=({onBack}:{onBack:()=>void})=><button className="adm-link adm-back" onClick={()=>{onBack();window.scrollTo({top:0,behavior:scrollBehavior()});}}><ArrowLeft size={15}/>Back to list</button>;
 
 const AccountLink=({account,open}:{account:AccountRef;open:(id:number)=>void})=>account?<div><dt>Website account</dt><dd><button className="adm-link" onClick={()=>open(account.id)}><UserRound size={13}/>{account.email}</button></dd></div>:null;
 

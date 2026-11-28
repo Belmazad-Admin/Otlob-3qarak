@@ -26,11 +26,11 @@ html[lang=en] .hero-scene{direction:rtl}html[lang=en] .latest-card,html[lang=en]
 /* Fixed roles: fills and the text that sits on them keep their contrast in both themes. */
 :root{--blue-fill:#0077B5;--green-fill:#48724A;--on-fill:#FFFFFF;--on-orange:#183342;--radius-sm:10px;--radius-md:14px;--radius-lg:20px;
  --shadow-sm:0 1px 2px rgba(20,59,82,.06),0 4px 14px rgba(20,59,82,.06);--shadow-md:0 2px 6px rgba(20,59,82,.06),0 16px 40px rgba(20,59,82,.10);
- --ring:0 0 0 4px rgba(0,119,181,.18);--ease:cubic-bezier(.2,.7,.2,1);--page:#FFFFFF;color-scheme:light}
+ --ring:0 0 0 2px var(--white),0 0 0 4px var(--blue);--ease:cubic-bezier(.2,.7,.2,1);--page:#FFFFFF;color-scheme:light}
 /* Dark theme: only when the visitor switches (the site always opens in light). Same brand hues, tuned for dark surfaces. */
 :root[data-theme=dark]{--white:#112330;--surface:#0A1822;--page:#08141C;--ink:#E7EEF3;--muted:#9DB0BC;--line:#21384A;--pale-blue:#123A52;--blue:#4DB3EA;--navy:#06121A;--deep-blue:#0C3A57;--soft-orange:rgba(245,110,61,.16);--green:#7DC48A;--error:#FF8E7C;--beige:#3B3A2C;--gray:#7E8B93;
  --glass:rgba(17,35,48,.68);--glass-line:rgba(255,255,255,.09);--blue-glow:rgba(77,179,234,.16);--orange-glow:rgba(245,110,61,.16);--light-line:rgba(255,255,255,.12);--light-text:rgba(231,238,243,.74);
- --shadow:0 20px 60px rgba(0,0,0,.45);--shadow-sm:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);--shadow-md:0 2px 6px rgba(0,0,0,.3),0 18px 44px rgba(0,0,0,.4);--ring:0 0 0 4px rgba(77,179,234,.25);color-scheme:dark}
+ --shadow:0 20px 60px rgba(0,0,0,.45);--shadow-sm:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);--shadow-md:0 2px 6px rgba(0,0,0,.3),0 18px 44px rgba(0,0,0,.4);--ring:0 0 0 2px var(--white),0 0 0 4px var(--blue);color-scheme:dark}
 body{background:var(--page);transition:background-color .3s var(--ease),color .3s var(--ease)}
 ::selection{background:var(--pale-blue);color:var(--ink)}
 
@@ -530,5 +530,6 @@ footer.site-footer{display:grid;grid-template-columns:1fr auto;align-items:end;g
 /* Phones: the bottom action bar slides away while its target section is on screen (Marketplace adds .is-hidden),
    and the wizard's sticky Back/Next bar drops to the bottom edge in its place. */
 .mobile-action{transition:transform .25s var(--ease),visibility .25s}.mobile-action.is-hidden{transform:translateY(110%);visibility:hidden}
+@media(prefers-reduced-motion:reduce){.mobile-action{transition:none}}
 body:has(.mobile-action.is-hidden) .wizard-bottom{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(max-width:600px){footer.site-footer{grid-template-columns:1fr;gap:24px}.site-footer .footer-brand p{margin-inline-start:0;font-size:16px}.footer-links{gap:4px 22px}.footer-links a,.footer-links button{padding:10px 0}}

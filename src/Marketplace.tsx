@@ -12,6 +12,7 @@ import AuthDialog,{type AuthReason} from './account/AuthDialog';
 import {useAccount,type AccountUser} from './account/useAccount';
 import BuyerChat from './assistant/BuyerChat';
 import type {AssistantFields} from './assistant/buyerAssistant';
+import {scrollBehavior} from './motion';
 type Feed={status:'loading'|'demo'|'live'|'error';requests:Demand[];updatedAt?:string;at:number};
 const FEED_REFRESH_MS=60_000;
 // Newest first; requests without a date (this browser's demo posts) stay on top.
@@ -84,15 +85,17 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
  // Props for a wizard input: its id, and the error highlight + message link when it is the field to fix.
  const inv=(id:string)=>({id,'aria-invalid':errorField===id||undefined,'aria-describedby':errorField===id?'wizard-error':undefined});
  const updateSeller=(patch:Partial<SellerProperty>)=>{setSeller(v=>({...v,...patch}));setAiState('idle');setKeep('idle');};
- const scroll=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'});
+ const scroll=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:scrollBehavior(),block:'start'});
  // Phones: the bottom action bar only scrolls to the wizard (or the seller matching tool), so it steps aside while that
  // section is on screen; the wizard's own sticky Back/Next bar then sits at the very bottom.
  const [targetInView,setTargetInView]=useState(false);
  useEffect(()=>{
   const el=document.getElementById(primaryTarget);
-  if(!el||typeof IntersectionObserver==='undefined'){setTargetInView(false);return;}
+  if(!el||typeof IntersectionObserver==='undefined')return;
   const io=new IntersectionObserver(([e])=>setTargetInView(e.isIntersecting),{threshold:.12});
-  io.observe(el);return()=>io.disconnect();
+  io.observe(el);
+  // Watching stops when the section changes or disappears; the bar comes back until the next section reports in.
+  return()=>{io.disconnect();setTargetInView(false);};
  },[primaryTarget,success]);
  // Menu links close the menu and scroll themselves, because the link is removed with the menu during the click.
  const menuGo=(e:React.MouseEvent,id:string)=>{e.preventDefault();setMenu(false);history.replaceState(null,'',`#${id}`);scroll(id);};
