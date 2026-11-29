@@ -3,7 +3,7 @@ import {sameOrigin} from '@/src/auth/accounts';
 import {AssistantInputError,askAssistant,assistantConfigured,overLimit,validateChat} from '@/src/assistant/buyerAssistant';
 import {overBudget,recordRefused} from '@/src/assistant/usage';
 
-// Buyer chat assistant. GET: is it available? POST {messages:[{role,text}],lang}: reply + understood wizard fields.
+// Chat assistant. GET: is it available? POST {messages:[{role,text}],lang,mode:"buyer"|"seller"}: reply + the form fields it understood.
 // Open to visitors (sign-in is only needed to publish); limited per IP and by a hard daily spend cap.
 // Message text is never logged; only token totals per day are stored (src/assistant/usage.ts).
 const noStore={'cache-control':'no-store'};
@@ -21,6 +21,6 @@ export async function POST(request:Request){
  const ip=clientIp(request);
  try{if(await overLimit(ip))return Response.json({status:'limit'},{status:429,headers:noStore});}
  catch(error){console.error('assistant limit:',error instanceof Error?error.message:error);}
- try{return Response.json({status:'ok',...await askAssistant(chat.turns,chat.lang)},{headers:noStore});}
+ try{return Response.json({status:'ok',...await askAssistant(chat.turns,chat.lang,chat.mode)},{headers:noStore});}
  catch(error){console.error('assistant:',error instanceof Error?error.message:error);return Response.json({status:'error'},{status:502,headers:noStore});}
 }

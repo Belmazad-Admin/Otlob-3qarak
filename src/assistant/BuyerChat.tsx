@@ -1,19 +1,20 @@
 'use client';
-// Buyer chat assistant. The buyer writes freely (Arabic or English); /api/buyer-assistant (OpenAI) replies and returns
-// the form fields it understood, which the page applies to the 7-step wizard. Hidden when the server has no
-// OPENAI_API_KEY. Nothing here is published by itself.
+// Chat assistant. The visitor writes freely (Arabic or English); /api/buyer-assistant (OpenAI) replies and returns the
+// form fields it understood. Buyer mode fills the 7-step request wizard; seller mode fills the "find your buyer" form
+// and the page then ranks matching buyer requests. Hidden when the server has no OPENAI_API_KEY. Nothing is published.
 //
 // One conversation (useBuyerChat, held by the page) is shown in two places: inside the blue "What property is on your
-// mind?" panel, and in the floating widget in the bottom corner (ChatWidget), so it stays reachable while scrolling.
+// mind?" panel (buyer view only), and in the floating widget in the bottom corner (ChatWidget, both views).
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Send,Sparkles,Check,RotateCcw,X,MessageCircle,ArrowDown} from 'lucide-react';
 import {content,label,type Lang} from '../content';
-import type {AssistantFields} from './buyerAssistant';
+import type {AssistantFields,ChatMode,SellerFields} from './buyerAssistant';
 import {scrollBehavior} from '../motion';
 
 type Turn={role:'user'|'assistant';text:string;filled?:string};
+export type ChatFields=AssistantFields|SellerFields;
 
-export function useBuyerChat(lang:Lang,onFields:(fields:AssistantFields,ready:boolean)=>void){
+export function useBuyerChat(lang:Lang,mode:ChatMode,onFields:(fields:ChatFields,ready:boolean)=>void){
  const t=content[lang];
  const [enabled,setEnabled]=useState(false),[turns,setTurns]=useState<Turn[]>([]),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const [widgetOpen,setWidgetOpen]=useState(false);
@@ -21,20 +22,26 @@ export function useBuyerChat(lang:Lang,onFields:(fields:AssistantFields,ready:bo
  const fieldsRef=useRef(onFields);
  useEffect(()=>{fieldsRef.current=onFields;});
  useEffect(()=>{fetch('/api/buyer-assistant',{cache:'no-store'}).then(r=>r.json() as Promise<{enabled?:boolean}>).then(d=>setEnabled(!!d.enabled)).catch(()=>setEnabled(false));},[]);
+ // Switching between buying and selling starts a fresh conversation: the two assistants fill different forms.
+ const [chatMode,setChatMode]=useState(mode);
+ if(chatMode!==mode){setChatMode(mode);setTurns([]);setNotice('');setInput('');}
 
  const num=(n:number)=>new Intl.NumberFormat(lang==='ar'?'ar-EG':'en-EG',{maximumFractionDigits:1}).format(n);
  // A one-line summary of what the form now holds, shown under the assistant's reply.
- const summary=(f:AssistantFields)=>[f.type&&label(f.type,lang),f.locations.map(k=>label(k,lang)).join(lang==='ar'?'، ':', '),
-  f.budgetMax?`${f.budgetMin?`${num(f.budgetMin/1e6)}–`:''}${num(f.budgetMax/1e6)} ${t.million}`:'',f.sizeMin?`${num(f.sizeMin)}${f.sizeMax&&f.sizeMax!==f.sizeMin?`–${num(f.sizeMax)}`:''} ${t.sqm}`:'',
-  f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))].filter(Boolean).join(' · ');
+ const summary=(f:ChatFields)=>('location' in f
+  ?[f.type&&label(f.type,lang),f.location&&label(f.location,lang),f.size?`${num(f.size)} ${t.sqm}`:'',f.price?`${num(f.price/1e6)} ${t.million}`:'',
+    f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))]
+  :[f.type&&label(f.type,lang),f.locations.map(k=>label(k,lang)).join(lang==='ar'?'، ':', '),
+    f.budgetMax?`${f.budgetMin?`${num(f.budgetMin/1e6)}–`:''}${num(f.budgetMax/1e6)} ${t.million}`:'',f.sizeMin?`${num(f.sizeMin)}${f.sizeMax&&f.sizeMax!==f.sizeMin?`–${num(f.sizeMax)}`:''} ${t.sqm}`:'',
+    f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))]).filter(Boolean).join(' · ');
 
  async function send(text:string){
   const message=text.trim().slice(0,600);if(!message||busy)return;
   const next=[...turns,{role:'user' as const,text:message}];
   setTurns(next);setInput('');setBusy(true);setNotice('');
   try{
-   const res=await fetch('/api/buyer-assistant',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lang,messages:next.map(({role,text})=>({role,text}))})});
-   const data=await res.json().catch(()=>({})) as {status?:string;field?:string;reply?:string;fields?:AssistantFields;ready?:boolean};
+   const res=await fetch('/api/buyer-assistant',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lang,mode,messages:next.map(({role,text})=>({role,text}))})});
+   const data=await res.json().catch(()=>({})) as {status?:string;field?:string;reply?:string;fields?:ChatFields;ready?:boolean};
    if(res.ok&&data.reply&&data.fields){
     fieldsRef.current(data.fields,!!data.ready);
     setTurns([...next,{role:'assistant',text:data.reply,filled:summary(data.fields)}]);
@@ -43,29 +50,34 @@ export function useBuyerChat(lang:Lang,onFields:(fields:AssistantFields,ready:bo
   finally{setBusy(false);}
  }
  const restart=()=>{setTurns([]);setNotice('');};
- return {enabled,turns,input,setInput,busy,notice,send,restart,widgetOpen,setWidgetOpen};
+ return {enabled,mode,turns,input,setInput,busy,notice,send,restart,widgetOpen,setWidgetOpen};
 }
 export type BuyerChatState=ReturnType<typeof useBuyerChat>;
 
+// Wording that differs between the buyer and the seller assistant.
+const chatCopy=(t:typeof content.ar,mode:ChatMode)=>mode==='seller'
+ ?{label:t.sellerChatLabel,filled:t.sellerChatFilled,greeting:t.sellerChatGreeting,examples:t.sellerChatExamples,placeholder:t.sellerChatPlaceholder,toForm:t.sellerChatToForm,open:t.sellerChatOpen}
+ :{label:t.chatLabel,filled:t.chatFilled,greeting:t.chatGreeting,examples:t.chatExamples,placeholder:t.chatPlaceholder,toForm:t.chatToForm,open:t.chatOpen};
+
 // The conversation itself: messages, example prompts, input and footer.
 export default function BuyerChat({chat,lang,autoFocus=false,live=true}:{chat:BuyerChatState;lang:Lang;autoFocus?:boolean;live?:boolean}){
- const t=content[lang];
+ const t=content[lang],c=chatCopy(t,chat.mode);
  const log=useRef<HTMLDivElement>(null),box=useRef<HTMLTextAreaElement>(null);
  useEffect(()=>{log.current?.scrollTo({top:log.current.scrollHeight,behavior:scrollBehavior()});},[chat.turns,chat.busy]);
  useEffect(()=>{if(autoFocus)box.current?.focus({preventScroll:true});},[autoFocus]);
  if(!chat.enabled)return null;
  const submit=(text:string)=>{chat.send(text).finally(()=>setTimeout(()=>box.current?.focus({preventScroll:true}),0));};
 
- return <div className="chat" role="region" aria-label={t.chatLabel}>
+ return <div className="chat" role="region" aria-label={c.label}>
   <div className="chat-log" ref={log} role="log" aria-live={live?'polite':'off'}>
-   <p className="chat-msg assistant"><Sparkles size={15} aria-hidden="true"/><span>{t.chatGreeting}</span></p>
-   {chat.turns.map((m,i)=><div key={i} className={`chat-msg ${m.role}`}>{m.role==='assistant'&&<Sparkles size={15} aria-hidden="true"/>}<span>{m.text}{m.filled&&<small className="chat-filled"><Check size={13} aria-hidden="true"/>{t.chatFilled}: {m.filled}</small>}</span></div>)}
+   <p className="chat-msg assistant"><Sparkles size={15} aria-hidden="true"/><span>{c.greeting}</span></p>
+   {chat.turns.map((m,i)=><div key={i} className={`chat-msg ${m.role}`}>{m.role==='assistant'&&<Sparkles size={15} aria-hidden="true"/>}<span>{m.text}{m.filled&&<small className="chat-filled"><Check size={13} aria-hidden="true"/>{c.filled}: {m.filled}</small>}</span></div>)}
    {chat.busy&&<p className="chat-msg assistant chat-typing" role="status"><Sparkles size={15} aria-hidden="true"/><span>{t.chatThinking}</span></p>}
   </div>
-  {!chat.turns.length&&<div className="chat-examples">{t.chatExamples.map(x=><button type="button" key={x} onClick={()=>submit(x)} disabled={chat.busy}>{x}</button>)}</div>}
+  {!chat.turns.length&&<div className="chat-examples">{c.examples.map(x=><button type="button" key={x} onClick={()=>submit(x)} disabled={chat.busy}>{x}</button>)}</div>}
   {chat.notice&&<p className="chat-notice" role="alert">{chat.notice}</p>}
   <form className="chat-form" onSubmit={e=>{e.preventDefault();submit(chat.input);}}>
-   <textarea ref={box} value={chat.input} onChange={e=>chat.setInput(e.target.value)} rows={1} maxLength={600} placeholder={t.chatPlaceholder} aria-label={t.chatPlaceholder}
+   <textarea ref={box} value={chat.input} onChange={e=>chat.setInput(e.target.value)} rows={1} maxLength={600} placeholder={c.placeholder} aria-label={c.placeholder}
     onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();submit(chat.input);}}}/>
    <button type="submit" className="chat-send" disabled={chat.busy||!chat.input.trim()} aria-label={t.chatSend}><Send size={18}/></button>
   </form>
@@ -75,7 +87,7 @@ export default function BuyerChat({chat,lang,autoFocus=false,live=true}:{chat:Bu
 
 // Floating chat button fixed to the bottom-right corner; opens the same conversation in a small window.
 export function ChatWidget({chat,lang,onOpenForm}:{chat:BuyerChatState;lang:Lang;onOpenForm:()=>void}){
- const t=content[lang];
+ const t=content[lang],c=chatCopy(t,chat.mode);
  const launcher=useRef<HTMLButtonElement>(null);
  const {widgetOpen:open,setWidgetOpen:setOpen}=chat;
  const close=useCallback(()=>{setOpen(false);setTimeout(()=>launcher.current?.focus(),0);},[setOpen]);
@@ -86,13 +98,13 @@ export function ChatWidget({chat,lang,onOpenForm}:{chat:BuyerChatState;lang:Lang
  },[open,close]);
  if(!chat.enabled)return null;
  return <div className="chat-widget">
-  {open&&<div className="chat-widget-panel" id="chat-widget-panel" role="dialog" aria-label={t.chatLabel} dir={lang==='ar'?'rtl':'ltr'}>
-   <div className="chat-widget-head"><strong><Sparkles size={16} aria-hidden="true"/>{t.chatLabel}</strong>
+  {open&&<div className="chat-widget-panel" id="chat-widget-panel" role="dialog" aria-label={c.label} dir={lang==='ar'?'rtl':'ltr'}>
+   <div className="chat-widget-head"><strong><Sparkles size={16} aria-hidden="true"/>{c.label}</strong>
     <button type="button" className="chat-widget-close" aria-label={t.close} onClick={close}><X size={18}/></button></div>
    <BuyerChat chat={chat} lang={lang} autoFocus/>
-   <button type="button" className="chat-widget-form" onClick={()=>{setOpen(false);onOpenForm();}}><ArrowDown size={14} aria-hidden="true"/>{t.chatToForm}</button>
+   <button type="button" className="chat-widget-form" onClick={()=>{setOpen(false);onOpenForm();}}><ArrowDown size={14} aria-hidden="true"/>{c.toForm}</button>
   </div>}
   <button ref={launcher} type="button" className={`chat-launcher${open?' open':''}`} aria-expanded={open} aria-controls="chat-widget-panel"
-   aria-label={open?t.close:t.chatOpen} onClick={()=>open?close():setOpen(true)}>{open?<X size={22}/>:<MessageCircle size={24}/>}</button>
+   aria-label={open?t.close:c.open} onClick={()=>open?close():setOpen(true)}>{open?<X size={22}/>:<MessageCircle size={24}/>}</button>
  </div>;
 }

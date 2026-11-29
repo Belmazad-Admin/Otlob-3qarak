@@ -1,6 +1,8 @@
-// Server-only: the buyer chat assistant ("إيه العقار اللي في بالك؟" panel). The model reads what the buyer writes in
-// Egyptian Arabic or English and returns a short reply plus the wizard fields it understood (structured output);
-// the browser fills the 7-step request form with them. It never collects names, phones or e-mails (the account does).
+// Server-only: the chat assistant. Two modes:
+// - buyer (the "إيه العقار اللي في بالك؟" panel and widget on the buying view): fills the 7-step request form;
+// - seller (the widget on the selling view): fills the "find your buyer" form, which then ranks buyer requests.
+// The model reads Egyptian Arabic or English and returns a short reply plus the form fields it understood (structured
+// output). It never collects names, phones or e-mails (the account does).
 import {env} from '@/src/env';
 import {eq} from 'drizzle-orm';
 import {getDb} from '@/db';
@@ -18,6 +20,9 @@ export class AssistantInputError extends Error{}
 export type ChatTurn={role:'user'|'assistant';text:string};
 export type AssistantFields={type:string|null;locations:string[];budgetMin:number|null;budgetMax:number|null;sizeMin:number|null;sizeMax:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
 export type AssistantReply={reply:string;fields:AssistantFields;ready:boolean};
+export type ChatMode='buyer'|'seller';
+export type SellerFields={type:string|null;location:string|null;size:number|null;price:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
+export type SellerReply={reply:string;fields:SellerFields;ready:boolean};
 
 const options=(keys:string[])=>keys.map(k=>`${k} = ${label(k,'ar')} / ${label(k,'en')}`).join('\n');
 // Stable system prompt (cached): the allowed values come from src/data.ts so the form and the assistant always agree.
@@ -57,13 +62,48 @@ const SCHEMA={type:'object',additionalProperties:false,required:['reply','fields
   features:{type:'array',items:{type:'string',enum:features}},
   notes:nullable({type:'string'})}}}};
 
+// Seller mode: the same rules, but for an owner or broker describing ONE property they want to sell.
+const SELLER_SYSTEM=`You are the selling assistant on belmazad.com, an Egyptian real-estate site where buyers post what they want to buy. Here you help an OWNER or BROKER who wants to SELL one property: in a short friendly chat you fill in the "find your buyer" form, which then shows the buyer requests that match their property.
+
+Language: reply in the seller's language. If they write Arabic (any dialect), reply in simple Egyptian Arabic; if English, reply in English. Keep every reply to one to three short sentences. Ask at most one question per reply.
+
+What to collect, in this order of importance: property type, area (one place), size (m²), asking price (EGP). Then, only if natural: bedrooms and bathrooms (apartments, villas and chalets only), features. When type, area, size and price are known, set ready=true and tell the seller the matching buyer requests are now shown, and that they can offer their property to a buyer from there. Do not keep asking once ready.
+
+Rules:
+- Selling only. If they want to buy or rent, say kindly that this form is for sellers (buyers can use the "بتشتري / Buying" tab), and continue only with a sale.
+- Never ask for or repeat a name, phone number, e-mail or address; their account already has their contact details. If they share contact details, do not put them anywhere.
+- Use only these values. If the seller names an area that is not in the list, choose the closest listed area only if it is clearly the same place; otherwise leave location null and mention the place in notes.
+- Money is in Egyptian pounds as whole numbers: "8 مليون" = 8000000, "مليون ونص" = 1500000, "500 ألف" = 500000. The asking price is ONE number: if they give a range, use the middle. Size is ONE number in m² (a range: use the middle); one feddan = 4200 m².
+- Return the COMPLETE form as you now understand it from the whole conversation (not only the latest message). Keep earlier answers unless the seller changes them. Use null or [] for anything unknown.
+- notes: one short sentence in the seller's language with details that do not fit the other fields (view, floor, finishing, legal status). No contact details. null if none.
+
+Property types (type):
+${options(propertyTypes)}
+
+Areas (location):
+${options(areas)}
+
+Features (features):
+${options(features)}`;
+
+const SELLER_SCHEMA={type:'object',additionalProperties:false,required:['reply','fields','ready'],properties:{
+ reply:{type:'string',description:'Your short message to the seller.'},
+ ready:{type:'boolean',description:'True when type, area, size and asking price are known.'},
+ fields:{type:'object',additionalProperties:false,required:['type','location','size','price','bedrooms','bathrooms','features','notes'],properties:{
+  type:nullable({type:'string',enum:propertyTypes}),
+  location:nullable({type:'string',enum:areas}),
+  size:nullable({type:'integer'}),price:nullable({type:'integer'}),
+  bedrooms:nullable({type:'integer'}),bathrooms:nullable({type:'integer'}),
+  features:{type:'array',items:{type:'string',enum:features}},
+  notes:nullable({type:'string'})}}}};
+
 const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
-export function validateChat(input:Record<string,unknown>):{turns:ChatTurn[];lang:'ar'|'en'}{
+export function validateChat(input:Record<string,unknown>):{turns:ChatTurn[];lang:'ar'|'en';mode:ChatMode}{
  const raw=Array.isArray(input.messages)?input.messages:[];
  const turns=raw.map(m=>m as Record<string,unknown>).map(m=>({role:m.role==='assistant'?'assistant' as const:'user' as const,text:text(m.text,MAX_CHARS)})).filter(m=>m.text);
  if(!turns.length||turns[turns.length-1].role!=='user')throw new AssistantInputError('messages');
  if(turns.length>MAX_TURNS)throw new AssistantInputError('too-long');
- return {turns,lang:input.lang==='en'?'en':'ar'};
+ return {turns,lang:input.lang==='en'?'en':'ar',mode:input.mode==='seller'?'seller':'buyer'};
 }
 
 // Brake on cost: N requests per IP per hour, shared by all server instances (same Postgres table as the sign-in brake).
@@ -92,25 +132,37 @@ function clean(out:AssistantReply):AssistantReply{
   features:[...new Set((f.features??[]).filter(x=>features.includes(x)))].slice(0,20),
   notes:text(f.notes,700)||null}};
 }
+function cleanSeller(out:SellerReply):SellerReply{
+ const f=out.fields??{} as SellerFields;
+ const type=typeof f.type==='string'&&propertyTypes.includes(f.type)?f.type:null;
+ const rooms=type&&!residential.includes(type);
+ return {reply:text(out.reply,800),ready:out.ready===true,fields:{type,
+  location:typeof f.location==='string'&&areas.includes(f.location)?f.location:null,
+  size:int(f.size,5e7),price:int(f.price,5e9),
+  bedrooms:rooms?null:int(f.bedrooms,31),bathrooms:rooms?null:int(f.bathrooms,31),
+  features:[...new Set((f.features??[]).filter(x=>features.includes(x)))].slice(0,20),
+  notes:text(f.notes,700)||null}};
+}
 
-export async function askAssistant(turns:ChatTurn[],lang:'ar'|'en'):Promise<AssistantReply>{
+export async function askAssistant(turns:ChatTurn[],lang:'ar'|'en',mode:ChatMode='buyer'):Promise<AssistantReply|SellerReply>{
+ const seller=mode==='seller';
  const model=env.OPENAI_MODEL||DEFAULT_MODEL;
  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',
   headers:{'content-type':'application/json',authorization:`Bearer ${env.OPENAI_API_KEY}`},
   body:JSON.stringify({
    model,max_completion_tokens:8000,reasoning_effort:'low',
-   messages:[{role:'system',content:SYSTEM},...turns.map(t=>({role:t.role,content:t.text}))],
-   response_format:{type:'json_schema',json_schema:{name:'buyer_assistant_reply',strict:true,schema:SCHEMA}}})});
+   messages:[{role:'system',content:seller?SELLER_SYSTEM:SYSTEM},...turns.map(t=>({role:t.role,content:t.text}))],
+   response_format:{type:'json_schema',json_schema:seller?{name:'seller_assistant_reply',strict:true,schema:SELLER_SCHEMA}:{name:'buyer_assistant_reply',strict:true,schema:SCHEMA}}})});
  if(!res.ok)throw new Error(`assistant: OpenAI HTTP ${res.status}`);
  const data=await res.json() as {usage?:OpenAIUsage;choices?:{finish_reason?:string;message?:{content?:string|null;refusal?:string|null}}[]};
  const choice=data.choices?.[0];
  // Every reply that came back is billed, usable or not, so token counts are recorded before any check.
- let parsed:AssistantReply|null=null;
+ let parsed:unknown=null;
  const usable=!!choice?.message?.content&&!choice.message.refusal&&choice.finish_reason!=='length'&&choice.finish_reason!=='content_filter';
- if(usable){try{parsed=JSON.parse(choice!.message!.content!) as AssistantReply;}catch{parsed=null;}}
+ if(usable){try{parsed=JSON.parse(choice!.message!.content!);}catch{parsed=null;}}
  await recordUsage(model,data.usage,!parsed);
  if(!parsed)throw new Error(`assistant stopped: ${choice?.finish_reason??'no choice'}`);
- const out=clean(parsed);
+ const out=seller?cleanSeller(parsed as SellerReply):clean(parsed as AssistantReply);
  if(!out.reply)out.reply=lang==='ar'?'تمام، كمّل لي.':'Got it, tell me more.';
  return out;
 }
