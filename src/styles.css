@@ -573,3 +573,25 @@ span.pw-field>input{width:100%;padding-inline-end:46px}
 @media(max-width:600px){:root[data-theme=dark] .wizard{padding:20px 16px 0}}
 body:has(.mobile-action.is-hidden) .wizard-bottom{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(max-width:600px){footer.site-footer{grid-template-columns:1fr;gap:24px}.site-footer .footer-brand p{margin-inline-start:0;font-size:16px}.footer-links{gap:4px 22px}.footer-links a,.footer-links button{padding:10px 0}}
+/* "Newest buyer requests" cards, larger and easier to scan (November 2026): icon + big type name, area on its own line,
+   area size and budget as two labelled values in a tinted box, then the age and a "View request" link. */
+.latest-grid .latest-card{display:flex;flex-direction:column;gap:12px;min-height:0;padding:20px 22px}
+.latest-card-head{display:flex;align-items:center;gap:12px}
+.latest-card-head .picon{flex:none;margin:0}
+.latest-card-type{font-family:var(--font-display);font-size:24px;font-weight:700;line-height:1.2;color:var(--ink)}
+html[lang=ar] .latest-card-type{font-family:var(--font-display-ar)}
+.latest-card-places{display:flex;align-items:flex-start;gap:6px;font-size:16px;line-height:1.6;color:var(--ink)}
+.latest-card-places svg{flex:none;margin-top:.3em;color:var(--cat,var(--blue))}
+.latest-card-stats{display:grid;gap:8px;margin-top:auto;padding:12px 14px;border-radius:12px;background:var(--surface)}
+.latest-card-stats>span{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.latest-card-stats>span+span{padding-top:8px;border-top:1px solid var(--line)}
+.latest-card-stats small{font-size:14px;color:var(--muted)}
+.latest-card-stats strong{font-size:19px;font-weight:700;line-height:1.35;color:var(--ink);white-space:nowrap}
+html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
+.latest-card-stats em{font-style:normal;font-size:13px;font-weight:500;color:var(--muted)}
+.latest-card-stats strong.value-missing{font-size:15px;font-weight:500;color:var(--muted)}
+.latest-card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.latest-card-foot .latest-card-age{font-size:14px;color:var(--muted)}
+.latest-card-cta{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--blue)}
+@media(max-width:1100px) and (min-width:601px){.latest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.latest-card-type{font-size:22px}.latest-card-stats strong{font-size:18px}}
