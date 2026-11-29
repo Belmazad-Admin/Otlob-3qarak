@@ -531,5 +531,26 @@ footer.site-footer{display:grid;grid-template-columns:1fr auto;align-items:end;g
    and the wizard's sticky Back/Next bar drops to the bottom edge in its place. */
 .mobile-action{transition:transform .25s var(--ease),visibility .25s}.mobile-action.is-hidden{transform:translateY(110%);visibility:hidden}
 @media(prefers-reduced-motion:reduce){.mobile-action{transition:none}}
+/* Chat: assistant bubbles always use the panel's light text (a plain p{color:muted} rule made the greeting unreadable). */
+.chat .chat-msg.assistant{color:var(--on-fill)}
+/* Floating chat widget: a round button fixed to the bottom-right corner; it opens the same conversation as the blue
+   wizard panel in a small window above it. Above the phone action bar on small screens. */
+.chat-widget{position:fixed;right:20px;bottom:20px;z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:12px;direction:ltr}
+.chat-launcher{display:grid;place-items:center;width:56px;height:56px;border:0;border-radius:50%;background:linear-gradient(150deg,var(--blue-fill),var(--deep-blue));color:var(--on-fill);box-shadow:var(--shadow-md);cursor:pointer;transition:transform .2s var(--ease)}
+.chat-launcher:hover{transform:scale(1.06)}
+.chat-launcher:focus-visible{outline:none;box-shadow:var(--ring),var(--shadow-md)}
+.chat-widget-panel{display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 32px));max-height:min(620px,calc(100dvh - 120px));padding:16px;border-radius:var(--radius-lg);background:linear-gradient(150deg,var(--blue-fill),var(--deep-blue));color:var(--on-fill);box-shadow:var(--shadow-md);overflow:hidden}
+.chat-widget-panel .chat{margin-top:0;min-height:0}
+.chat-widget-panel .chat-log{flex:1;min-height:120px;max-height:none}
+.chat-widget-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chat-widget-head strong{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:16px}
+.chat-widget-close{display:grid;place-items:center;flex:none;width:32px;height:32px;border:0;border-radius:50%;background:color-mix(in srgb,var(--on-fill) 14%,transparent);color:var(--on-fill);cursor:pointer}
+.chat-widget-form{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;padding:2px;border:0;background:none;color:var(--on-fill);font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media(max-width:600px){
+ .chat-widget{right:16px;bottom:calc(84px + env(safe-area-inset-bottom))}
+ .chat-launcher{width:52px;height:52px}
+ .chat-widget-panel{max-height:calc(100dvh - 190px)}
+}
+@media(prefers-reduced-motion:reduce){.chat-launcher{transition:none}}
 body:has(.mobile-action.is-hidden) .wizard-bottom{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 @media(max-width:600px){footer.site-footer{grid-template-columns:1fr;gap:24px}.site-footer .footer-brand p{margin-inline-start:0;font-size:16px}.footer-links{gap:4px 22px}.footer-links a,.footer-links button{padding:10px 0}}
