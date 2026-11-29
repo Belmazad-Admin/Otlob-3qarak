@@ -281,7 +281,7 @@ footer small{color:var(--on-fill);opacity:.7}
 .nav-wrap:not(.solid) :is(.logo,.nav-links a,.language){color:var(--on-photo)}
 .nav-wrap:not(.solid) :is(.audience-switch,.theme-toggle,.menu-button){background:var(--glass-fill);border-color:var(--glass-edge);color:var(--on-photo);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .nav-wrap:not(.solid) .audience-switch button{color:var(--on-photo)}
-.nav-wrap:not(.solid) .audience-switch button.selected{background:var(--on-photo);color:var(--ink)}
+.nav-wrap:not(.solid) .audience-switch button.selected{background:var(--on-photo);color:var(--navy)} /* navy stays dark in both themes; ink turns light in dark mode */
 
 /* Hero: photo, dark gradient, centred headline and the glass finder. */
 .hero-full{position:relative;isolation:isolate;display:flex;align-items:center;min-height:min(92vh,880px);padding:128px 0 120px;overflow:hidden;color:var(--on-photo)}
