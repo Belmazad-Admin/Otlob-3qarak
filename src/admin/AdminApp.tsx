@@ -8,6 +8,7 @@ import BrandLogo from '../BrandLogo';
 import {propertyTypes,catOf,type Demand} from '../data';
 import './admin.css';
 import ThemeToggle from '../ThemeToggle';
+import PasswordInput from '../PasswordInput';
 import {scrollBehavior} from '../motion';
 
 type Status='pending'|'approved'|'changes_requested'|'rejected';
@@ -60,7 +61,7 @@ function Login({configured,onDone}:{configured:boolean;onDone:()=>void}){
   finally{setBusy(false);}}}>
   <h1>Team admin</h1><p>Your name is recorded on every approval you make.</p>
   <label>Your name<input name="name" autoComplete="name" required minLength={2}/></label>
-  <label>Team password<input name="password" type="password" autoComplete="current-password" required/></label>
+  <label>Team password<PasswordInput name="password" autoComplete="current-password" required showLabel="Show password" hideLabel="Hide password"/></label>
   {error&&<p className="adm-error" role="alert">{error}</p>}
   <button className="adm-btn primary" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form></div></div>;
 }

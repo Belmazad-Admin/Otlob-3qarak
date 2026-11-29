@@ -8,6 +8,7 @@ import ThemeToggle from '../ThemeToggle';
 import PropertyIcon from '../PropertyIcon';
 import AuthDialog,{authMessage} from './AuthDialog';
 import {useAccount,type AccountUser} from './useAccount';
+import PasswordInput from '../PasswordInput';
 
 type Item={id:number;kind:'buyer_request'|'offer'|'keep_looking';ref:string;createdAt:number;summary:Record<string,unknown>;status:string};
 type Data={user:AccountUser;joinedAt:number;items:Item[]};
@@ -92,8 +93,8 @@ function Password({lang}:{lang:Lang}){
  }
  return <section className="account-card" aria-labelledby="my-password"><h2 id="my-password"><LockKeyhole size={18}/>{t.passwordTitle}</h2>
   <form onSubmit={e=>{e.preventDefault();change(e.currentTarget);}}>
-   <label className="field"><span>{t.currentPassword}</span><input name="current" type="password" dir="ltr" autoComplete="current-password" required/></label>
-   <label className="field"><span>{t.newPassword}</span><input name="password" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={200}/><small className="field-hint">{t.passwordHint}</small></label>
+   <label className="field"><span>{t.currentPassword}</span><PasswordInput name="current" dir="ltr" autoComplete="current-password" required showLabel={t.showPassword} hideLabel={t.hidePassword}/></label>
+   <label className="field"><span>{t.newPassword}</span><PasswordInput name="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={200} showLabel={t.showPassword} hideLabel={t.hidePassword}/><small className="field-hint">{t.passwordHint}</small></label>
    {msg&&<p className={msg.ok?'account-ok':'error'} role={msg.ok?'status':'alert'}>{msg.text}</p>}
    <button className="button outline" type="submit" disabled={busy}>{busy?t.authBusy:t.changePassword}</button>
   </form></section>;

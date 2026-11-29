@@ -6,6 +6,7 @@ import {X,LockKeyhole} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {content,type Lang} from '../content';
 import type {AccountUser} from './useAccount';
+import PasswordInput from '../PasswordInput';
 
 export type AuthReason='offer'|'request'|'account';
 type T=typeof content.ar;
@@ -42,7 +43,7 @@ export default function AuthDialog({open,lang,reason,onClose,onDone}:{open:boole
     <label className="auth-field"><span>{t.email}</span><input name="email" type="email" dir="ltr" autoComplete="email" placeholder="name@example.com" required maxLength={200}/></label>
     {mode==='up'&&<label className="auth-field"><span>{t.phone}</span><input name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="010 0000 0000" required pattern="(\+?20|0)?1[0125][0-9]{8}"/></label>}
    </div>
-   <label className="auth-field"><span>{t.password}{mode==='up'&&<small>{t.passwordHint}</small>}</span><input name="password" type="password" dir="ltr" autoComplete={mode==='in'?'current-password':'new-password'} required minLength={mode==='up'?8:1} maxLength={200}/></label>
+   <label className="auth-field"><span>{t.password}{mode==='up'&&<small>{t.passwordHint}</small>}</span><PasswordInput name="password" dir="ltr" autoComplete={mode==='in'?'current-password':'new-password'} required minLength={mode==='up'?8:1} maxLength={200} showLabel={t.showPassword} hideLabel={t.hidePassword}/></label>
    {mode==='up'&&<div className={`auth-broker${broker?' on':''}`}><label className="auth-check"><input type="checkbox" checked={broker} onChange={e=>setBroker(e.target.checked)}/>{t.brokerQuestion}</label>
     {broker&&<label className="auth-field"><span>{t.brokerCompany}</span><input name="company" required minLength={2} maxLength={100} autoComplete="organization"/></label>}</div>}
    {mode==='in'&&<p className="auth-note">{t.forgotNote}</p>}
