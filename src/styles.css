@@ -595,3 +595,20 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 .latest-card-cta{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--blue)}
 @media(max-width:1100px) and (min-width:601px){.latest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.latest-card-type{font-size:22px}.latest-card-stats strong{font-size:18px}}
+/* Request cards (feed, request window, review step, admin preview) matched to the newest-requests cards: larger
+   supporting text, and in the feed's wide layout the area and budget as labelled rows in the tinted box. */
+.demand-card .wanted{font-size:13px;font-weight:600}
+.demand-card .post-places{font-size:17px}
+.demand-card .post-when{font-size:14px}
+.demand-card .post-note{font-size:16px;line-height:1.7;color:var(--ink)}
+.demand-card .chips>span{font-size:14px;padding:5px 12px}
+.demand-card .post-bottom button{font-size:15px;font-weight:600}
+.demand-card .post-stats>div>span{font-size:15px}
+@container (min-width:620px){
+ .request-list .post-stats{flex-direction:column;flex-wrap:nowrap;justify-content:center;gap:0;padding:16px 18px 58px}
+ .request-list .post-stats>div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;flex:none;padding:10px 0}
+ .request-list .post-stats>div+div{border-top:1px solid var(--line)}
+ .request-list .post-stats>div>span{font-size:15px}
+ .request-list .post-stats .budget-band{flex-basis:100%;text-align:end}
+}
+@media(max-width:600px){.demand-card .post-places{font-size:16px}.demand-card .post-note{font-size:15px}.demand-card .post-when{font-size:13px}}
