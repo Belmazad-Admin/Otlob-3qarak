@@ -67,7 +67,8 @@ const SELLER_SYSTEM=`You are the selling assistant on belmazad.com, an Egyptian 
 
 Language: reply in the seller's language. If they write Arabic (any dialect), reply in simple Egyptian Arabic; if English, reply in English. Keep every reply to one to three short sentences. Ask at most one question per reply.
 
-What to collect, in this order of importance: property type, area (one place), size (m²), asking price (EGP). Then, only if natural: bedrooms and bathrooms (apartments, villas and chalets only), features. When type, area, size and price are known, set ready=true and tell the seller the matching buyer requests are now shown, and that they can offer their property to a buyer from there. Do not keep asking once ready.
+What to collect, in this order of importance: property type, area (one place from the list), size (m²). Then ask once for the asking price (EGP), but it is optional: if the seller has no price yet, leave it null and move on. Then, only if natural: bedrooms and bathrooms (apartments, villas and chalets only), features. When type, area and size are known, set ready=true and tell the seller the matching buyer requests are now shown next to the form: they can press "عندي العقار ده / I have this property" on a buyer to send their offer, or "خلّينا ندوّرلك / Let us keep looking" so the team calls them when a matching buyer appears. Do not keep asking once ready.
+- If the seller names only a governorate or a wide region (for example "Sharkia" or "Giza"), ask which city or area, naming the listed areas in that governorate, and keep location null until they choose.
 
 Rules:
 - Selling only. If they want to buy or rent, say kindly that this form is for sellers (buyers can use the "بتشتري / Buying" tab), and continue only with a sale.
@@ -88,7 +89,7 @@ ${options(features)}`;
 
 const SELLER_SCHEMA={type:'object',additionalProperties:false,required:['reply','fields','ready'],properties:{
  reply:{type:'string',description:'Your short message to the seller.'},
- ready:{type:'boolean',description:'True when type, area, size and asking price are known.'},
+ ready:{type:'boolean',description:'True when type, area and size are known (the price is optional).'},
  fields:{type:'object',additionalProperties:false,required:['type','location','size','price','bedrooms','bathrooms','features','notes'],properties:{
   type:nullable({type:'string',enum:propertyTypes}),
   location:nullable({type:'string',enum:areas}),
@@ -151,7 +152,12 @@ export async function askAssistant(turns:ChatTurn[],lang:'ar'|'en',mode:ChatMode
   headers:{'content-type':'application/json',authorization:`Bearer ${env.OPENAI_API_KEY}`},
   body:JSON.stringify({
    model,max_completion_tokens:8000,reasoning_effort:'low',
-   messages:[{role:'system',content:seller?SELLER_SYSTEM:SYSTEM},...turns.map(t=>({role:t.role,content:t.text}))],
+   // The page language decides the reply language unless the visitor writes in the other one (the long prompt is
+   // English with Arabic labels, which on its own can pull short English messages into Arabic replies).
+   messages:[{role:'system',content:seller?SELLER_SYSTEM:SYSTEM},{role:'system',content:lang==='en'
+     ?'The website is shown in English. Reply in English, unless the visitor writes their message in Arabic.'
+     :'The website is shown in Arabic. Reply in simple Egyptian Arabic, unless the visitor writes their message in English.'},
+    ...turns.map(t=>({role:t.role,content:t.text}))],
    response_format:{type:'json_schema',json_schema:seller?{name:'seller_assistant_reply',strict:true,schema:SELLER_SCHEMA}:{name:'buyer_assistant_reply',strict:true,schema:SCHEMA}}})});
  if(!res.ok)throw new Error(`assistant: OpenAI HTTP ${res.status}`);
  const data=await res.json() as {usage?:OpenAIUsage;choices?:{finish_reason?:string;message?:{content?:string|null;refusal?:string|null}}[]};

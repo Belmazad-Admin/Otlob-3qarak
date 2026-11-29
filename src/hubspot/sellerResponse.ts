@@ -45,7 +45,7 @@ export const taskTag=(b:Broker)=>b.broker?'[Website] [Broker]':'[Website]';
 export const brokerLine=(b:Broker)=>b.broker?`<p><strong>Submitted by a broker</strong> — brokerage: ${b.company.replace(/[&<>"]/g,'')}</p>`:'';
 function propertyFields(size:number,price:number){
  if(!(size>0&&size<1e8))throw new InputError('size');
- if(!(price>0&&price<1e12))throw new InputError('price');
+ if(!(price===0||(price>0&&price<1e12)))throw new InputError('price'); // 0 = no asking price yet; the team agrees it on the call
 }
 
 export function validate(input:Partial<Record<keyof SellerResponse,unknown>>):SellerResponse{
@@ -106,7 +106,7 @@ async function taskExists(key:string,owner:string){
 }
 
 const esc=(s:string)=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]!);
-const egp=(n:number)=>`${n.toLocaleString('en-US')} EGP`;
+const egp=(n:number)=>n?`${n.toLocaleString('en-US')} EGP`:'not given yet (agree on the call)';
 const sqm=(n:number)=>`${n.toLocaleString('en-US')} m²`;
 const link=(id:string)=>`https://app.hubspot.com/contacts/${PORTAL}/record/0-1/${id}`;
 const lines=(s:string)=>esc(s).replace(/\r?\n/g,'<br>');
