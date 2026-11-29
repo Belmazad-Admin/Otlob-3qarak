@@ -291,6 +291,11 @@ footer small{color:var(--on-fill);opacity:.7}
 .hero-inner{display:grid;justify-items:center;gap:18px;text-align:center}
 .hero-full h1{max-width:18ch;color:var(--on-photo);font-size:clamp(40px,6vw,86px);font-weight:900;line-height:1.02;letter-spacing:-.025em;word-spacing:.04em}
 html[lang=ar] .hero-full h1{max-width:24ch;font-weight:800;line-height:1.35;letter-spacing:0}
+/* The heading's two halves ("اطلب عقارك…" / "والسوق يرد عليك.") each get exactly one line; on phones the size follows the
+   screen width so the longer half still fits. */
+.hero-full h1{max-width:none}
+.hero-full h1 .hero-line{display:block;white-space:nowrap}
+@media(max-width:700px){.hero-full h1{font-size:min(9vw,40px)}}
 .hero-sub{max-width:640px;font-size:18px;line-height:1.8;color:var(--on-photo);opacity:.9}
 .finder{position:relative;width:min(880px,100%);margin-top:14px;padding:12px;border-radius:28px;background:var(--glass-fill);-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);text-align:start}
 .finder::before{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;background:linear-gradient(120deg,var(--fx-cyan),var(--blue-fill) 45%,var(--orange));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
