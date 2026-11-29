@@ -1,7 +1,7 @@
 'use client';
 // Team admin: Buyers (wishlist approvals) and Sellers (offers). All data comes from /api/admin/* (HubSpot-backed).
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {Check,X,MessageSquare,ExternalLink,LogOut,RefreshCw,Search,MapPin,Phone,LockKeyhole,Eye,RotateCcw,Save,Send,Users,Home,UserRound,KeyRound,Ban,Mail,Sparkles,ArrowLeft} from 'lucide-react';
+import {Check,X,MessageSquare,ExternalLink,LogOut,RefreshCw,Search,MapPin,Phone,LockKeyhole,Eye,RotateCcw,Save,Send,Users,Home,UserRound,KeyRound,Ban,Mail,Sparkles,ArrowLeft,Handshake,PhoneCall} from 'lucide-react';
 import {label} from '../content';
 import PropertyIcon from '../PropertyIcon';
 import BrandLogo from '../BrandLogo';
@@ -35,7 +35,9 @@ async function api<T>(url:string,init?:RequestInit):Promise<T>{
 
 export default function AdminApp(){
  const [me,setMe]=useState<{configured:boolean;user:{name:string}|null}|null>(null);
- const [tab,setTab]=useState<'buyers'|'sellers'|'accounts'|'ai'>('buyers');
+ // Matches (pairs to call) come first: they are the team's highest-priority work.
+ const [tab,setTab]=useState<'matches'|'buyers'|'sellers'|'accounts'|'ai'>('matches');
+ const [newMatches,setNewMatches]=useState(0);
  const [focusAccount,setFocusAccount]=useState<number|null>(null);
  const openAccount=useCallback((id:number)=>{setFocusAccount(id);setTab('accounts');},[]);
  const check=useCallback(()=>{api<{configured:boolean;user:{name:string}|null}>('/api/admin/session').then(setMe).catch(()=>setMe({configured:false,user:null}));},[]);
@@ -44,9 +46,9 @@ export default function AdminApp(){
  if(!me.user)return <Login configured={me.configured} onDone={check}/>;
  return <div className="adm">
   <header className="adm-top"><span className="adm-brand" role="img" aria-label="belmazad.com team admin"><BrandLogo lang="en"/> <small>team admin</small></span>
-   <nav className="adm-tabs" aria-label="Sections"><button aria-pressed={tab==='buyers'} className={tab==='buyers'?'on':''} onClick={()=>setTab('buyers')}><Users size={16}/>Buyers</button><button aria-pressed={tab==='sellers'} className={tab==='sellers'?'on':''} onClick={()=>setTab('sellers')}><Home size={16}/>Sellers</button><button aria-pressed={tab==='accounts'} className={tab==='accounts'?'on':''} onClick={()=>{setFocusAccount(null);setTab('accounts');}}><UserRound size={16}/>Accounts</button><button aria-pressed={tab==='ai'} className={tab==='ai'?'on':''} onClick={()=>setTab('ai')}><Sparkles size={16}/>AI chat</button></nav>
+   <nav className="adm-tabs" aria-label="Sections"><button aria-pressed={tab==='matches'} className={`adm-tab-matches${tab==='matches'?' on':''}`} onClick={()=>setTab('matches')}><Handshake size={16}/>Matches{newMatches>0&&<span className="adm-tab-count" aria-label={`${newMatches} new`}>{newMatches}</span>}</button><button aria-pressed={tab==='buyers'} className={tab==='buyers'?'on':''} onClick={()=>setTab('buyers')}><Users size={16}/>Buyers</button><button aria-pressed={tab==='sellers'} className={tab==='sellers'?'on':''} onClick={()=>setTab('sellers')}><Home size={16}/>Sellers</button><button aria-pressed={tab==='accounts'} className={tab==='accounts'?'on':''} onClick={()=>{setFocusAccount(null);setTab('accounts');}}><UserRound size={16}/>Accounts</button><button aria-pressed={tab==='ai'} className={tab==='ai'?'on':''} onClick={()=>setTab('ai')}><Sparkles size={16}/>AI chat</button></nav>
    <ThemeToggle label="Switch light and dark mode"/><span className="adm-user"><LockKeyhole size={14}/>{me.user.name}<button className="adm-link" onClick={()=>api('/api/admin/session',{method:'DELETE'}).then(check)}><LogOut size={15}/>Log out</button></span></header>
-  {tab==='buyers'?<Buyers onAuthLost={check} openAccount={openAccount}/>:tab==='sellers'?<Sellers onAuthLost={check} openAccount={openAccount}/>:tab==='accounts'?<Accounts key={focusAccount??'all'} focus={focusAccount} onAuthLost={check}/>:<AiUsage onAuthLost={check}/>}
+  {tab==='matches'?<Matches onAuthLost={check} onCount={setNewMatches}/>:tab==='buyers'?<Buyers onAuthLost={check} openAccount={openAccount}/>:tab==='sellers'?<Sellers onAuthLost={check} openAccount={openAccount}/>:tab==='accounts'?<Accounts key={focusAccount??'all'} focus={focusAccount} onAuthLost={check}/>:<AiUsage onAuthLost={check}/>}
  </div>;
 }
 
@@ -309,4 +311,66 @@ function AiUsage({onAuthLost}:{onAuthLost:()=>void}){
   <div className="adm-table-wrap"><table className="adm-table"><thead><tr><th>Day (UTC)</th><th>Replies</th><th>Unusable</th><th>Turned away</th><th>Input tokens</th><th>Output tokens</th><th>Est. cost</th></tr></thead>
    <tbody>{!data?<tr><td colSpan={7} className="adm-empty">Loading…</td></tr>:!data.days.length?<tr><td colSpan={7} className="adm-empty">No chat use recorded yet.</td></tr>:data.days.map(d=><tr key={d.day}><td>{d.day}</td><td>{count(d.requests)}</td><td>{count(d.failed)}</td><td>{count(d.refused)}</td><td>{count(d.inputTokens)}</td><td>{count(d.outputTokens)}</td><td>{usd(d.costUsd)}</td></tr>)}</tbody></table></div>
  </main>;
+}
+
+// ---- Matches: close buyer ↔ seller pairs found by the matcher (src/matching). Call both, then move the status on. ----
+type MatchStatus='new'|'called_buyer'|'called_seller'|'done'|'not_fit';
+type MatchRow={id:number;status:MatchStatus;score:number;reasons:string[];aiReason:string|null;aiConfidence:string|null;notes:string;handledBy:string;hubspotTask:boolean;createdAt:number;updatedAt:number;
+ snapshot:{buyer:{name:string;phone:string;ref:string;type:string;locations:string[];sizeMin:number;sizeMax:number;url:string};seller:{name:string;phone:string;kind:'offer'|'keep_looking';type:string;locations:string[];size:number;price:number;stage:string;dealUrl:string;url:string}}|null};
+type RunResult={buyers:number;sellers:number;candidates:number;created:number;skippedByAi:number;tasks:number;busy?:boolean};
+const MATCH_STATUS:Record<MatchStatus,string>={new:'New',called_buyer:'Called buyer',called_seller:'Called seller',done:'Done',not_fit:'Not a fit'};
+const sizeRange=(a:number,b:number)=>!a&&!b?'size not given':a===b||!b?`${a.toLocaleString('en-US')} m²`:`${(a||b).toLocaleString('en-US')}–${b.toLocaleString('en-US')} m²`;
+
+function Matches({onAuthLost,onCount}:{onAuthLost:()=>void;onCount:(n:number)=>void}){
+ const [rows,setRows]=useState<MatchRow[]|null>(null);const [error,setError]=useState('');const [filter,setFilter]=useState<MatchStatus|'open'|'all'>('open');
+ const [running,setRunning]=useState(false);const [ran,setRan]=useState<RunResult|null>(null);
+ const take=useCallback((m:MatchRow[])=>{setRows(m);onCount(m.filter(r=>r.status==='new').length);},[onCount]);
+ const load=useCallback(()=>{api<{matches:MatchRow[]}>('/api/admin/matches').then(d=>{take(d.matches);setError('');}).catch(e=>{if((e as {status?:number}).status===401)onAuthLost();else setError('Could not load matches.');});},[onAuthLost,take]);
+ useEffect(()=>{load();},[load]);
+ async function run(){setRunning(true);setError('');setRan(null);
+  try{const d=await api<{result:RunResult;matches:MatchRow[]}>('/api/admin/matches',{method:'POST'});take(d.matches);setRan(d.result);}
+  catch(e){if((e as {status?:number}).status===401)onAuthLost();else setError('The matcher could not finish. Try again in a minute.');}
+  finally{setRunning(false);}}
+ const open=(r:MatchRow)=>r.status!=='done'&&r.status!=='not_fit';
+ const counts={open:(rows??[]).filter(open).length,all:rows?.length??0,...Object.fromEntries(Object.keys(MATCH_STATUS).map(k=>[k,(rows??[]).filter(r=>r.status===k).length]))} as Record<string,number>;
+ const list=(rows??[]).filter(r=>filter==='all'||(filter==='open'?open(r):r.status===filter));
+ return <main className="adm-main">
+  <Heading title="Matches to call" text="Buyers and sellers whose request and property look close: same or similar type, same or nearby area, size within about 30%. Budget is not compared. Call both, then update the status. New matches are looked for every day."/>
+  <div className="adm-bar"><div className="adm-chips">{([['open','Open'],['new','New'],['called_buyer','Called buyer'],['called_seller','Called seller'],['done','Done'],['not_fit','Not a fit'],['all','All']] as const).map(([k,name])=><button key={k} aria-pressed={filter===k} className={`chip ${filter===k?'on':''}`} onClick={()=>setFilter(k)}>{name} <b>{counts[k]??0}</b></button>)}</div>
+   <button className="adm-btn primary" onClick={run} disabled={running}><Handshake size={16}/>{running?'Looking for matches…':'Find matches now'}</button>
+   <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button></div>
+  {ran&&<p className="adm-ok" role="status">{ran.busy?'The matcher is already running; refresh in a minute.':`${ran.created} new match${ran.created===1?'':'es'} · checked ${ran.buyers} buyer requests and ${ran.sellers} seller offers${ran.skippedByAi?` · ${ran.skippedByAi} set aside by the AI check`:''}${ran.created?` · ${ran.tasks} HubSpot task${ran.tasks===1?'':'s'}`:''}.`}</p>}
+  {error&&<p className="adm-error" role="alert">{error}</p>}
+  {!rows?<p className="adm-empty">Loading matches…</p>:!list.length?<div className="adm-card adm-placeholder"><Handshake size={26}/><p>{rows.length?'Nothing here.':'No matches yet. Click “Find matches now”, or wait for the daily run.'}</p></div>:
+   <ul className="adm-matches">{list.map(r=><MatchCard key={r.id+r.status+r.updatedAt} r={r} onChanged={load} onAuthLost={onAuthLost}/>)}</ul>}
+ </main>;
+}
+
+function MatchCard({r,onChanged,onAuthLost}:{r:MatchRow;onChanged:()=>void;onAuthLost:()=>void}){
+ const [notes,setNotes]=useState(r.notes);const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
+ const b=r.snapshot?.buyer,s=r.snapshot?.seller;
+ async function save(patch:{status?:MatchStatus;notes?:string},what:string){setBusy(what);setMsg(null);
+  try{await api(`/api/admin/matches/${r.id}`,{method:'PATCH',body:JSON.stringify(patch)});setMsg({ok:true,text:'Saved.'});onChanged();}
+  catch(e){if((e as {status?:number}).status===401)onAuthLost();else setMsg({ok:false,text:'Could not save. Try again.'});}
+  finally{setBusy('');}}
+ const person=(role:string,p:{name:string;phone:string;url:string}|undefined,what:string,extra:string,link?:{url:string;label:string})=><div className="adm-match-side">
+  <span className="adm-match-role">{role}</span><strong>{p?.name??'—'}</strong>
+  {p?.phone?<a href={`tel:${p.phone}`} dir="ltr" className="adm-match-phone"><PhoneCall size={15}/>{p.phone}</a>:<span className="adm-hint">No phone</span>}
+  <span className="adm-match-what">{what}</span><span className="adm-hint">{extra}</span>
+  <span className="adm-timeline-links">{p?.url&&<a href={p.url} target="_blank" rel="noreferrer">HubSpot contact <ExternalLink size={12}/></a>}{link&&<a href={link.url} target="_blank" rel="noreferrer">{link.label} <ExternalLink size={12}/></a>}</span></div>;
+ return <li className={`adm-card adm-match status-${r.status}`}>
+  <div className="adm-match-head"><span className={`badge ${r.status==='new'?'pending':r.status==='done'?'approved':r.status==='not_fit'?'rejected':'stage'}`}>{MATCH_STATUS[r.status]}</span>
+   <span className="adm-match-score" title="Match score out of 100">{r.score}<small>/100</small></span>{r.aiConfidence&&<span className="badge">AI: {r.aiConfidence}</span>}
+   <span className="adm-hint">Found {ms(r.createdAt)}{r.hubspotTask?' · HubSpot task created':''}{r.handledBy?` · last update by ${r.handledBy}`:''}</span></div>
+  <div className="adm-match-pair">
+   {person('Buyer',b,b?`${en(b.type)} · ${b.locations.map(en).join(', ')}`:'—',b?`${sizeRange(b.sizeMin,b.sizeMax)} · request ${b.ref}`:'')}
+   <div className="adm-match-link" aria-hidden="true"><Handshake size={22}/></div>
+   {person(s?.kind==='keep_looking'?'Seller (keep looking)':'Seller (offer)',s,s?`${en(s.type)} · ${s.locations.map(en).join(', ')}`:'—',s?`${s.size?`${s.size.toLocaleString('en-US')} m²`:'size not given'}${s.price?` · asking ${egp(s.price)}`:''}${s.stage?` · ${s.stage}`:''}`:'',s?.dealUrl?{url:s.dealUrl,label:'HubSpot deal'}:undefined)}
+  </div>
+  <div className="adm-match-why"><div className="adm-tags">{r.reasons.map(x=><span key={x} className="badge">{x}</span>)}</div>{r.aiReason&&<p><Sparkles size={14}/> {r.aiReason}</p>}</div>
+  <div className="adm-actions">{(['called_buyer','called_seller','done','not_fit'] as const).map(k=><button key={k} className={`adm-btn${k==='done'?' approve':k==='not_fit'?' reject':''}`} disabled={!!busy||r.status===k} onClick={()=>save({status:k},k)}>{busy===k?'Saving…':MATCH_STATUS[k]}</button>)}
+   {r.status!=='new'&&<button className="adm-link" disabled={!!busy} onClick={()=>save({status:'new'},'new')}><RotateCcw size={14}/>Back to new</button>}</div>
+  <label className="adm-comment">Team notes<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} maxLength={5000} placeholder="e.g. buyer wants to visit Saturday; seller flexible on price"/></label>
+  <div className="adm-actions"><button className="adm-btn" disabled={!!busy||notes===r.notes} onClick={()=>save({notes},'notes')}><Save size={16}/>{busy==='notes'?'Saving…':'Save notes'}</button>{msg&&<span className={msg.ok?'adm-ok':'adm-error'} role={msg.ok?'status':'alert'}>{msg.text}</span>}</div>
+ </li>;
 }

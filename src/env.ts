@@ -18,6 +18,8 @@ export type AppEnv={
  OPENAI_MODEL?:string;
  /** Hard daily spend cap for the buyer chat in US dollars (default 5; 0 turns the chat off). Resets at 00:00 UTC. */
  OPENAI_DAILY_BUDGET_USD?:string;
+ /** Shared secret for scheduled jobs (/api/cron/*): Vercel Cron and the Azure job send "Authorization: Bearer <it>". */
+ CRON_SECRET?:string;
  /** Optional salt for the anonymised public request IDs. */
  WISHLIST_ID_SALT?:string;
 };

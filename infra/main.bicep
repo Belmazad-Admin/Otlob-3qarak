@@ -53,6 +53,8 @@ param postgresAdminPassword string
 param hasAdminSessionSecret bool = false
 @description('True when Key Vault holds the optional secret "wishlist-id-salt".')
 param hasWishlistIdSalt bool = false
+@description('True when Key Vault holds "cron-secret": the hourly matcher job is then created and the app gets CRON_SECRET.')
+param hasCronSecret bool = false
 
 @description('Hard daily spend cap for the buyer chat, in US dollars.')
 param openaiDailyBudgetUsd string = '5'
@@ -215,7 +217,8 @@ var secretEnv = union({
   OPENAI_API_KEY: 'openai-api-key'
   ADMIN_PASSWORD: 'admin-password'
 }, !hasAdminSessionSecret ? {} : { ADMIN_SESSION_SECRET: 'admin-session-secret' },
-  !hasWishlistIdSalt ? {} : { WISHLIST_ID_SALT: 'wishlist-id-salt' })
+  !hasWishlistIdSalt ? {} : { WISHLIST_ID_SALT: 'wishlist-id-salt' },
+  !hasCronSecret ? {} : { CRON_SECRET: 'cron-secret' })
 var secretEnvVars = [for s in items(secretEnv): { name: s.key, secretRef: s.value }]
 
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
@@ -283,6 +286,42 @@ resource deployUsesEnvironment 'Microsoft.Authorization/roleAssignments@2022-04-
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', roles.contributor)
     principalId: deployIdentity.properties.principalId
     principalType: 'ServicePrincipal'
+  }
+}
+
+// ---------- Hourly buyer ↔ seller matcher ----------
+// A tiny scheduled Container Apps job: every hour it calls the site's /api/cron/matches with the shared CRON_SECRET
+// (from Key Vault). On Vercel the same address is called once a day by Vercel Cron (vercel.json).
+resource matcherJob 'Microsoft.App/jobs@2024-03-01' = if (hasCronSecret) {
+  name: 'job-${name}-matcher'
+  location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${appIdentity.id}': {} }
+  }
+  dependsOn: [ appReadsSecrets ]
+  properties: {
+    environmentId: environment.id
+    workloadProfileName: 'Consumption'
+    configuration: {
+      triggerType: 'Schedule'
+      scheduleTriggerConfig: { cronExpression: '0 * * * *', parallelism: 1, replicaCompletionCount: 1 }
+      replicaTimeout: 300
+      replicaRetryLimit: 1
+      secrets: [ { name: 'cron-secret', keyVaultUrl: '${vault.properties.vaultUri}secrets/cron-secret', identity: appIdentity.id } ]
+    }
+    template: {
+      containers: [
+        {
+          name: 'call-matcher'
+          image: 'curlimages/curl:8.11.1'
+          command: [ '/bin/sh', '-c' ]
+          args: [ 'curl -fsS --max-time 120 -X POST -H "Authorization: Bearer $CRON_SECRET" https://${app.properties.configuration.ingress.fqdn}/api/cron/matches' ]
+          env: [ { name: 'CRON_SECRET', secretRef: 'cron-secret' } ]
+          resources: { cpu: json('0.25'), memory: '0.5Gi' }
+        }
+      ]
+    }
   }
 }
 

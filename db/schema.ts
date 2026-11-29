@@ -1,6 +1,6 @@
 // Postgres: website accounts for buyers and sellers. HubSpot stays the CRM; each account links to its
 // HubSpot contact, and every request or offer it sends is recorded in `submissions` so the team can track it in /admin.
-import {pgTable,text,integer,bigint,boolean,serial,index} from 'drizzle-orm/pg-core';
+import {pgTable,text,integer,bigint,boolean,serial,index,uniqueIndex} from 'drizzle-orm/pg-core';
 
 // Timestamps stay as milliseconds since epoch (plain numbers), exactly as before.
 const ms=(name:string)=>bigint(name,{mode:'number'});
@@ -60,6 +60,29 @@ export const assistantUsage=pgTable('assistant_usage',{
  reasoningTokens:ms('reasoning_tokens').notNull().default(0),
  costMicros:ms('cost_micros').notNull().default(0), // estimated cost in millionths of a US dollar
 });
+
+// Close buyer ↔ seller matches found by src/matching/run.ts (admin "Matches"): one row per buyer request and seller
+// offer pair, never suggested twice. The snapshot keeps what both sides wanted/offered and their contact details at
+// match time, for the team only. status: new → called_buyer / called_seller → done | not_fit (ai_rejected rows are
+// pairs the AI check judged not a fit; they stay hidden but stop the pair from being checked again).
+export const matches=pgTable('matches',{
+ id:serial('id').primaryKey(),
+ buyerContactId:text('buyer_contact_id').notNull(),
+ buyerRef:text('buyer_ref').notNull().default(''),
+ sellerDealId:text('seller_deal_id').notNull(),
+ sellerContactId:text('seller_contact_id').notNull().default(''),
+ score:integer('score').notNull(),
+ reasons:text('reasons').notNull().default(''), // rule reasons, " · " separated
+ aiReason:text('ai_reason'),
+ aiConfidence:text('ai_confidence'), // high | medium | low
+ snapshotJson:text('snapshot_json').notNull(),
+ status:text('status').notNull().default('new'),
+ notes:text('notes').notNull().default(''),
+ handledBy:text('handled_by').notNull().default(''),
+ hubspotTask:boolean('hubspot_task').notNull().default(false),
+ createdAt:ms('created_at').notNull(),
+ updatedAt:ms('updated_at').notNull(),
+},t=>[uniqueIndex('matches_pair').on(t.buyerContactId,t.sellerDealId),index('matches_status').on(t.status)]);
 
 export type User=typeof users.$inferSelect;
 export type Submission=typeof submissions.$inferSelect;

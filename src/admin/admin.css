@@ -121,6 +121,27 @@
 .adm-login{width:auto;padding:40px 36px;gap:16px;align-content:center}
 .adm-login h1{font-size:32px;letter-spacing:-.02em;margin:0}
 .adm-login .adm-btn.primary{justify-content:center;padding:12px}
+/* Matches tab: first tab with a red count of new matches; each match is a card with buyer and seller side by side. */
+.adm-tab-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--error);color:var(--on-fill);font-size:11px;font-weight:700;line-height:1}
+.adm-matches{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.adm-match{display:grid;gap:14px;border-inline-start:6px solid var(--orange)}
+.adm-match.status-called_buyer,.adm-match.status-called_seller{border-inline-start-color:var(--blue-fill)}
+.adm-match.status-done{border-inline-start-color:var(--green-fill);opacity:.85}
+.adm-match.status-not_fit{border-inline-start-color:var(--line);opacity:.7}
+.adm-match-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.adm-match-score{font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--ink)}
+.adm-match-score small{font-size:12px;font-weight:600;color:var(--muted)}
+.adm-match-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch}
+.adm-match-side{display:grid;align-content:start;gap:4px;padding:14px 16px;border-radius:var(--radius-sm);background:var(--surface)}
+.adm-match-role{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.adm-match-side strong{font-size:18px}
+.adm-match-phone{display:inline-flex;align-items:center;gap:6px;justify-self:start;padding:6px 12px;border-radius:999px;background:var(--pale-blue);color:var(--blue);font-weight:700;font-size:15px}
+.adm-match-what{font-size:16px;font-weight:600}
+.adm-match-link{display:grid;place-items:center;color:var(--muted)}
+.adm-match-why{display:grid;gap:8px}
+.adm-match-why p{display:flex;align-items:flex-start;gap:6px;margin:0;font-size:14px}
+.adm-match-why p svg{flex:none;margin-top:.25em;color:var(--blue)}
+@media(max-width:900px){.adm-match-pair{grid-template-columns:1fr}.adm-match-link{transform:rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){.adm *,.adm-center *{transition:none!important}}
 @media(max-width:900px){
  .adm-top{padding:10px 14px 0;gap:6px 12px}

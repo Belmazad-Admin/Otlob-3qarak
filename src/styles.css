@@ -567,13 +567,13 @@ span.pw-field>input{width:100%;padding-inline-end:46px}
 /* Dark mode, "light containers": the page background stays dark, but content containers (request cards, the form,
    the chat, windows, account and admin cards) switch back to the light-mode colour set, so they read as bright white
    cards with normal dark text. Values are the light tokens from :root above. */
-:root[data-theme=dark] :is(.demand-card,.latest-card,.wizard,.wizard-intro,.chat-widget-panel,.request-dialog,.ai-form,.finder,.searchbox,.account-card,.adm-card,.adm-list button,.adm-table-wrap,.adm-login-wrap,.adm-search){
+:root[data-theme=dark] :is(.demand-card,.latest-card,.wizard,.wizard-intro,.chat-widget-panel,.request-dialog,.ai-form,.ai-results,.finder,.searchbox,.account-card,.adm-card,.adm-list button,.adm-table-wrap,.adm-login-wrap,.adm-search){
  --white:#FFFFFF;--surface:#F5F8FA;--page:#FFFFFF;--ink:#183342;--muted:#697A83;--line:#DFE8ED;--pale-blue:#EAF4FA;--blue:#0077B5;--navy:#073F60;--deep-blue:#065985;
  --soft-orange:#FFF0E9;--green:#48724A;--error:#B23A24;--beige:#DAD9C1;--gray:#A59B9C;--glass:rgba(255,255,255,.78);--glass-line:rgba(255,255,255,.94);
  --blue-glow:rgba(0,119,181,.12);--orange-glow:rgba(245,110,61,.10);--cat-home:#0077B5;--cat-land:#48724A;
  --shadow-sm:0 1px 2px rgba(20,59,82,.06),0 4px 14px rgba(20,59,82,.06);--ring:0 0 0 2px #FFFFFF,0 0 0 4px #0077B5;color-scheme:light}
 /* Text colour is reset inside the white containers; the two blue chat panels keep their white text. */
-:root[data-theme=dark] :is(.demand-card,.latest-card,.wizard,.request-dialog,.ai-form,.finder-row,.searchbox,.account-card,.adm-card,.adm-list button,.adm-table-wrap,.adm-login-wrap,.adm-search){color:var(--ink)}
+:root[data-theme=dark] :is(.demand-card,.latest-card,.wizard,.request-dialog,.ai-form,.ai-results,.finder-row,.searchbox,.account-card,.adm-card,.adm-list button,.adm-table-wrap,.adm-login-wrap,.adm-search){color:var(--ink)}
 /* In light mode the form sits straight on the white page; on the dark page it needs its own white card. */
 :root[data-theme=dark] .wizard{background:var(--white);border-radius:var(--radius-lg);padding:28px 28px 0;box-shadow:var(--shadow-sm)}
 @media(max-width:600px){:root[data-theme=dark] .wizard{padding:20px 16px 0}}
@@ -642,3 +642,17 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 }
 .type-group h4{font-size:19px}
 @media(prefers-reduced-motion:reduce){.type-tile{transition:none}.type-tile:hover{transform:none}}
+/* Seller matching panel: the selling assistant's chat sits where "enter your details" used to be, on a light
+   background (the chat's default look is white text for the blue panels, so its colours are reset here). */
+.ai-chat{display:flex;flex-direction:column;min-height:360px}
+.chat-light .chat{margin-top:0;color:var(--ink)}
+.chat-light .chat .chat-msg.assistant{background:var(--white);color:var(--ink);border:1px solid var(--line)}
+.chat-light .chat-msg.user{background:var(--blue-fill);color:var(--on-fill)}
+.chat-light .chat-msg svg{color:var(--blue)}
+.chat-light .chat-examples button{border-color:var(--line);background:var(--white);color:var(--ink)}
+.chat-light .chat-examples button:hover{border-color:var(--blue);background:var(--white)}
+.chat-light .chat-form{border:1px solid var(--line)}
+.chat-light .chat-form:focus-within{box-shadow:var(--ring)}
+.chat-light .chat-foot{color:var(--muted);opacity:1}
+.chat-light .chat-log{scrollbar-color:var(--line) transparent}
+.ai-back-to-chat{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;font-weight:600}

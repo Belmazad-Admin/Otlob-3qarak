@@ -7,7 +7,7 @@
 #>
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('hubspot-access-token', 'openai-api-key', 'admin-password', 'admin-session-secret', 'wishlist-id-salt')]
+  [ValidateSet('hubspot-access-token', 'openai-api-key', 'admin-password', 'admin-session-secret', 'wishlist-id-salt', 'cron-secret')]
   [string]$Name,
   [string]$ResourceGroup = 'Matchmaking_belmazad'
 )

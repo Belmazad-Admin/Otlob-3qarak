@@ -71,6 +71,7 @@ $values = @{
   postgresAdminPassword = if ($pg) { $pg } else { New-Password }   # first run: a new random password
   hasAdminSessionSecret = [bool]($names -contains 'admin-session-secret')
   hasWishlistIdSalt     = [bool]($names -contains 'wishlist-id-salt')
+  hasCronSecret         = [bool]($names -contains 'cron-secret')
   postgresSku           = $PostgresSku
   postgresZone          = $PostgresZone
 }
