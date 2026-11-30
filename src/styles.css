@@ -704,3 +704,20 @@ html[lang=ar] .ai-top .ai-heading h2{line-height:1.4}
  .ai-stats strong{font-size:27px}
  .ai-stats .ai-stat-label{font-size:13px}
 }
+
+/* FAQ layout (November 2026): narrower, centred block so the questions sit next to the heading
+   instead of across a wide empty gap; the heading stays in view while scrolling the answers. */
+.faq-section>div>h2::after{content:"";display:block;width:56px;height:4px;margin-top:16px;border-radius:4px;background:var(--orange)}
+.faq-section>div>p{font-size:17px;line-height:1.6;max-width:320px;text-wrap:balance}
+.faq-list summary{font-size:17px}
+.faq-list details{padding:22px 0}
+.faq-list details p{font-size:15px;line-height:1.8}
+@media(min-width:801px){
+ .faq-section{max-width:1040px;grid-template-columns:300px minmax(0,1fr);gap:72px;align-items:start}
+ .faq-section>div:first-child{position:sticky;top:110px}
+}
+@media(max-width:800px){
+ .faq-list summary{font-size:15px}
+ .faq-list details p{font-size:14px}
+ .faq-section>div>p{font-size:15px;max-width:none}
+}
