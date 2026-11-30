@@ -659,3 +659,41 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 .chat-light .chat-foot{color:var(--muted);opacity:1}
 .chat-light .chat-log{scrollbar-color:var(--line) transparent}
 .ai-back-to-chat{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;font-weight:600}
+/* Seller matching section (November 2026): the heading sits beside three live numbers from the buyer feed, and the
+   right panel uses larger, darker text so its states (chat, no match, keep looking, results) read at a glance. */
+.ai-top{display:flex;align-items:flex-end;justify-content:space-between;gap:28px 40px;flex-wrap:wrap}
+.ai-top .ai-heading{flex:1 1 460px}
+.ai-top .ai-heading p{font-size:17px;line-height:1.7}
+.ai-stats{display:flex;gap:12px;margin:0;padding:0;list-style:none}
+.ai-stats li{display:flex;flex-direction:column;gap:2px;min-width:128px;padding:16px 18px;border:1px solid color-mix(in srgb,var(--on-fill) 18%,transparent);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--on-fill) 8%,transparent)}
+.ai-stats strong{font-family:var(--font-display);font-size:34px;line-height:1.1;color:var(--on-fill)}
+.ai-stats span{font-size:14px;line-height:1.4;color:var(--on-fill);opacity:.85}
+.ai-results{display:flex;flex-direction:column}
+.ai-results .ai-chat{flex:1}
+.ai-results:has(.no-match){justify-content:center}
+.ai-empty h3{font-size:23px;max-width:380px;line-height:1.5}
+.ai-empty p{font-size:16px;max-width:380px;color:var(--muted)}
+.chat-light .chat-msg{font-size:16px}
+.chat-light .chat-examples button{padding:8px 14px;font-size:14px}
+.chat-light .chat-foot{font-size:13px}
+.chat-light .chat-foot button{font-size:14px}
+.results-title{font-size:21px}
+.result-card>p{font-size:15px}
+.result-card .match-checks span{font-size:14px}
+.empty.no-match{gap:14px;padding:32px 24px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--white);color:var(--ink)}
+.empty.no-match p{max-width:420px;margin:0;font-size:17px;line-height:1.75;color:var(--ink)}
+.empty-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--pale-blue);color:var(--blue)}
+.keep-looking{margin-top:18px}
+.keep-looking .button.primary{width:100%;justify-content:center;min-height:52px;font-size:16px}
+.keep-looking h4{font-size:20px}
+.keep-looking form{padding:20px}
+.keep-looking form>p{font-size:15px;line-height:1.7}
+.keep-done{gap:12px;padding:20px;font-size:17px;line-height:1.65}
+.keep-done svg{width:26px;height:26px}
+@media(max-width:800px){
+ .ai-top{align-items:stretch}
+ .ai-stats{width:100%}
+ .ai-stats li{flex:1;min-width:0;padding:12px 14px}
+ .ai-stats strong{font-size:27px}
+ .ai-stats span{font-size:13px}
+}
