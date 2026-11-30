@@ -661,14 +661,18 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 .ai-back-to-chat{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;font-weight:600}
 /* Seller matching section (November 2026): the heading sits beside three live numbers from the buyer feed, and the
    right panel uses larger, darker text so its states (chat, no match, keep looking, results) read at a glance. */
-.ai-top{display:flex;flex-direction:column;align-items:flex-start;gap:26px}
-.ai-top .ai-heading{max-width:900px}
-.ai-top .ai-heading h2{text-wrap:balance}
-.ai-top .ai-heading p{font-size:17px;line-height:1.7;text-wrap:balance}
-.ai-stats{display:grid;grid-template-columns:repeat(3,minmax(0,210px));gap:12px;margin:0;padding:0;list-style:none}
-.ai-stats li{display:flex;flex-direction:column;gap:2px;min-width:0;padding:16px 18px;border:1px solid color-mix(in srgb,var(--on-fill) 18%,transparent);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--on-fill) 8%,transparent)}
+.ai-top{display:flex;align-items:flex-start;justify-content:space-between;gap:28px 48px}
+.ai-top .ai-heading{flex:1 1 0;min-width:0;max-width:640px}
+.ai-top .ai-heading h2{line-height:1.25;text-wrap:balance}
+html[lang=ar] .ai-top .ai-heading h2{line-height:1.4}
+.ai-top .ai-heading h2::after{content:"";display:block;width:56px;height:4px;margin-top:16px;border-radius:4px;background:var(--orange)}
+.ai-top .ai-heading p{margin-top:14px;font-size:17px;line-height:1.55;text-wrap:balance}
+.ai-stats{flex:none;display:grid;grid-template-columns:repeat(3,170px);gap:12px;margin:0;padding:0;list-style:none}
+.ai-stats li{display:flex;flex-direction:column;gap:4px;min-width:0;padding:16px 18px 18px;border:1px solid color-mix(in srgb,var(--on-fill) 18%,transparent);border-top:3px solid var(--orange);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--on-fill) 8%,transparent)}
+.ai-stat-icon{display:grid;place-items:center;width:40px;height:40px;margin-bottom:6px;border-radius:12px;background:color-mix(in srgb,var(--orange) 20%,transparent);color:var(--orange)}
 .ai-stats strong{font-family:var(--font-display);font-size:34px;line-height:1.1;color:var(--on-fill)}
-.ai-stats span{font-size:14px;line-height:1.4;color:var(--on-fill);opacity:.85}
+.ai-stats .ai-stat-label{font-size:14px;line-height:1.35;color:var(--on-fill);opacity:.85}
+@media(max-width:1100px){.ai-top{flex-direction:column;align-items:stretch}.ai-top .ai-heading{max-width:none}}
 .ai-results{display:flex;flex-direction:column}
 .ai-results .ai-chat{flex:1}
 .ai-results:has(.no-match){justify-content:center}
@@ -692,8 +696,11 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 .keep-done{gap:12px;padding:20px;font-size:17px;line-height:1.65}
 .keep-done svg{width:26px;height:26px}
 @media(max-width:800px){
+ .ai-top{flex-direction:column;align-items:stretch}
+ .ai-top .ai-heading{max-width:none}
  .ai-stats{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ai-stat-icon{width:34px;height:34px}
  .ai-stats li{padding:12px 14px}
  .ai-stats strong{font-size:27px}
- .ai-stats span{font-size:13px}
+ .ai-stats .ai-stat-label{font-size:13px}
 }
