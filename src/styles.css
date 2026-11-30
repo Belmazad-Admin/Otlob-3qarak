@@ -661,11 +661,12 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 .ai-back-to-chat{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;font-weight:600}
 /* Seller matching section (November 2026): the heading sits beside three live numbers from the buyer feed, and the
    right panel uses larger, darker text so its states (chat, no match, keep looking, results) read at a glance. */
-.ai-top{display:flex;align-items:flex-end;justify-content:space-between;gap:28px 40px;flex-wrap:wrap}
-.ai-top .ai-heading{flex:1 1 460px}
-.ai-top .ai-heading p{font-size:17px;line-height:1.7}
-.ai-stats{display:flex;gap:12px;margin:0;padding:0;list-style:none}
-.ai-stats li{display:flex;flex-direction:column;gap:2px;min-width:128px;padding:16px 18px;border:1px solid color-mix(in srgb,var(--on-fill) 18%,transparent);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--on-fill) 8%,transparent)}
+.ai-top{display:flex;flex-direction:column;align-items:flex-start;gap:26px}
+.ai-top .ai-heading{max-width:900px}
+.ai-top .ai-heading h2{text-wrap:balance}
+.ai-top .ai-heading p{font-size:17px;line-height:1.7;text-wrap:balance}
+.ai-stats{display:grid;grid-template-columns:repeat(3,minmax(0,210px));gap:12px;margin:0;padding:0;list-style:none}
+.ai-stats li{display:flex;flex-direction:column;gap:2px;min-width:0;padding:16px 18px;border:1px solid color-mix(in srgb,var(--on-fill) 18%,transparent);border-radius:var(--radius-lg);background:color-mix(in srgb,var(--on-fill) 8%,transparent)}
 .ai-stats strong{font-family:var(--font-display);font-size:34px;line-height:1.1;color:var(--on-fill)}
 .ai-stats span{font-size:14px;line-height:1.4;color:var(--on-fill);opacity:.85}
 .ai-results{display:flex;flex-direction:column}
@@ -691,9 +692,8 @@ html[lang=ar] .latest-card-stats strong{font-family:var(--font-display-ar)}
 .keep-done{gap:12px;padding:20px;font-size:17px;line-height:1.65}
 .keep-done svg{width:26px;height:26px}
 @media(max-width:800px){
- .ai-top{align-items:stretch}
- .ai-stats{width:100%}
- .ai-stats li{flex:1;min-width:0;padding:12px 14px}
+ .ai-stats{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ai-stats li{padding:12px 14px}
  .ai-stats strong{font-size:27px}
  .ai-stats span{font-size:13px}
 }
