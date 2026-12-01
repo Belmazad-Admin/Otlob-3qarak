@@ -63,3 +63,30 @@ export const labels = {
 } as const;
 export type LabelKey = keyof typeof labels;
 export const label=(key:string,lang:Lang)=>labels[key as LabelKey]?.[lang==='ar'?0:1] || key;
+
+// Request titles name the place, not only the type: "Land in 10th of Ramadan" / "أرض في العاشر من رمضان".
+// Location labels are "Governorate · District"; the title uses the district (or the governorate when that is all
+// the buyer chose). The line under the title then lists every area in full, district first.
+const shortPlace=(key:string,lang:Lang)=>{const parts=label(key,lang).split(' · ');return parts[parts.length-1];};
+const arNum=(n:number)=>n.toLocaleString('ar-EG');
+export function requestTitle(d:{type:string;locations:string[]},lang:Lang){
+ const type=label(d.type,lang),locs=d.locations;
+ if(!locs.length)return type;
+ const ar=lang==='ar',first=shortPlace(locs[0],lang);
+ if(locs.length===1)return ar?`${type} في ${first}`:`${type} in ${first}`;
+ if(locs.length===2)return ar?`${type} في ${first} أو ${shortPlace(locs[1],lang)}`:`${type} in ${first} or ${shortPlace(locs[1],lang)}`;
+ const more=locs.length-1;
+ return ar?`${type} في ${first} ${more===2?'ومنطقتين أخريين':more<=10?`و${arNum(more)} مناطق أخرى`:`و${arNum(more)} منطقة أخرى`}`:`${type} in ${first} + ${more} more areas`;
+}
+// Every area, most specific first, grouped by governorate so it isn't repeated: "10th of Ramadan, Belbeis, Sharkia";
+// a governorate-wide choice reads "Anywhere in Sharkia".
+export function requestPlaces(locations:string[],lang:Lang){
+ const ar=lang==='ar',comma=ar?'، ':', ',groups=new Map<string,string[]>(),out:string[]=[];
+ for(const key of locations){
+  const parts=label(key,lang).split(' · ');
+  if(key.startsWith('gov_'))out.push(ar?`أي مكان في ${parts[0]}`:`Anywhere in ${parts[0]}`);
+  else if(parts.length>1){const g=groups.get(parts[0]);if(g)g.push(parts[1]);else{groups.set(parts[0],[parts[1]]);out.push(' '+parts[0]);}}
+  else out.push(parts[0]);
+ }
+ return out.map(x=>x.startsWith(' ')?[...groups.get(x.slice(1))!,x.slice(1)].join(comma):x).join(' · ');
+}
