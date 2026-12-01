@@ -5,10 +5,11 @@
 // Production plan: put an access layer with 2FA in front of /admin as well (see HANDOFF.md).
 import {count,eq,lt} from 'drizzle-orm';
 import {getDb} from '@/db';
-import {admins,adminSessions,loginAttempts,type Admin} from '@/db/schema';
+import {admins,adminSessions,adminSettings,loginAttempts,type Admin} from '@/db/schema';
 import {env} from '@/src/env';
 import {b64,hashPassword,verifyPassword,DUMMY_HASH} from '@/src/auth/password';
 import {clientIp} from '@/src/clientIp';
+import {egyptianMobile} from '@/src/hubspot/sellerResponse';
 
 const COOKIE='bm_admin',SESSION_MS=12*60*60_000,LOCK_MS=15*60_000;
 const sha256=async(s:string)=>b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
@@ -18,7 +19,7 @@ const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 export type AdminUser={id:number;name:string;email:string;role:'admin'|'supervisor';mustChangePassword:boolean};
 const publicAdmin=(a:Admin):AdminUser=>({id:a.id,name:a.name,email:a.email,role:a.role,mustChangePassword:a.mustChangePassword});
 
-export class AdminAuthError extends Error{} // invalid | locked | disabled | setup-closed | email | password | name | exists
+export class AdminAuthError extends Error{} // invalid | locked | disabled | pending | setup-closed | email | password | name | phone | exists | code | closed
 
 export const databaseReady=()=>!!env.DATABASE_URL;
 export const setupKeyReady=()=>!!env.ADMIN_PASSWORD&&env.ADMIN_PASSWORD.length>=12;
@@ -28,7 +29,8 @@ export function validEmail(v:unknown){const email=text(v,200).toLowerCase();if(!
 export function validPassword(v:unknown){const p=typeof v==='string'?v:'';if(p.length<10||p.length>200)throw new AdminAuthError('password');return p;}
 export function validName(v:unknown){const n=text(v,60);if(n.length<2)throw new AdminAuthError('name');return n;}
 
-// ---- brute-force brake (shared Postgres counters): 5 failures per e-mail, 20 per IP, for 15 minutes ----
+// ---- brute-force brake (shared Postgres counters), 15 minutes: sign-in 5 failures per e-mail and 20 per IP;
+// team-access requests 5 wrong team codes and 5 sign-ups per IP ----
 const limit=(key:string)=>key.startsWith('adm-ip:')?20:5;
 async function locked(keys:string[]){
  const db=getDb(),now=Date.now();
@@ -63,7 +65,7 @@ export async function session(request:Request):Promise<AdminUser|null>{
  if(!databaseReady())return null;
  const token=tokenOf(request);if(!token)return null;
  const row=await getDb().select({admin:admins,expiresAt:adminSessions.expiresAt}).from(adminSessions).innerJoin(admins,eq(admins.id,adminSessions.adminId)).where(eq(adminSessions.tokenHash,await sha256(token))).then(r=>r[0]);
- if(!row||row.expiresAt<Date.now()||row.admin.disabled)return null;
+ if(!row||row.expiresAt<Date.now()||row.admin.disabled||row.admin.pending)return null;
  return publicAdmin(row.admin);
 }
 
@@ -75,8 +77,28 @@ export async function login(input:Record<string,unknown>,request:Request){
  const ok=await verifyPassword(password,admin?.passwordHash??DUMMY_HASH);
  if(!admin||!ok){await noteFailure(keys);throw new AdminAuthError('invalid');}
  if(admin.disabled)throw new AdminAuthError('disabled');
+ if(admin.pending)throw new AdminAuthError('pending');
  await getDb().delete(loginAttempts).where(eq(loginAttempts.key,keys[1]));
  return {user:publicAdmin(admin),cookie:await startSession(admin.id,request)};
+}
+
+// ---- team-access sign-up: anyone with the team code can ask; the account stays pending (no access) until a
+// supervisor approves it in the Team tab. Always a normal admin. No code set = sign-up closed. ----
+export const TEAM_CODE='team_code';
+export async function teamCodeHash(){return getDb().select().from(adminSettings).where(eq(adminSettings.key,TEAM_CODE)).then(r=>r[0]??null);}
+export async function registrationOpen(){return !!(await teamCodeHash());}
+
+export async function registerAdmin(input:Record<string,unknown>,request:Request){
+ const ip=clientIp(request),codeKey=`adm-code:${ip}`,regKey=`adm-reg:${ip}`;
+ if(await locked([codeKey,regKey]))throw new AdminAuthError('locked');
+ const stored=await teamCodeHash();if(!stored)throw new AdminAuthError('closed');
+ if(!(await verifyPassword(typeof input.code==='string'?input.code.trim():'',stored.value))){await noteFailure([codeKey]);throw new AdminAuthError('code');}
+ const name=validName(input.name),email=validEmail(input.email),password=validPassword(input.password);
+ const phone=egyptianMobile(text(input.phone,25));if(!phone)throw new AdminAuthError('phone');
+ const db=getDb();
+ if(await db.select({id:admins.id}).from(admins).where(eq(admins.email,email)).then(r=>r[0]))throw new AdminAuthError('exists');
+ await noteFailure([regKey]); // counts sign-ups too: at most 5 per IP in 15 minutes
+ return db.insert(admins).values({email,name,phone:'0'+phone,passwordHash:await hashPassword(password),role:'admin',pending:true,createdBy:'sign-up',createdAt:Date.now()}).returning().then(r=>r[0]);
 }
 
 // One-time: create the first supervisor with the ADMIN_PASSWORD setup key. Closed as soon as any admin exists.

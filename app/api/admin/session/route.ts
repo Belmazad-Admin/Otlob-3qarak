@@ -1,4 +1,4 @@
-import {AdminAuthError,changeOwnPassword,databaseReady,endSession,login,logoutCookie,session,setupFirstSupervisor,setupKeyReady,setupNeeded} from '@/src/admin/auth';
+import {AdminAuthError,changeOwnPassword,databaseReady,endSession,login,logoutCookie,registrationOpen,session,setupFirstSupervisor,setupKeyReady,setupNeeded} from '@/src/admin/auth';
 import {logActivity} from '@/src/admin/activity';
 
 // GET: who is signed in, and whether the one-time supervisor setup is open.
@@ -7,7 +7,7 @@ import {logActivity} from '@/src/admin/activity';
 const noStore={'cache-control':'no-store'};
 const crossSite=(request:Request)=>{const origin=request.headers.get('origin');return !!origin&&new URL(origin).host!==new URL(request.url).host;};
 const fail=(error:unknown)=>{
- if(error instanceof AdminAuthError)return Response.json({error:error.message},{status:error.message==='locked'?429:error.message==='invalid'||error.message==='disabled'?401:400,headers:noStore});
+ if(error instanceof AdminAuthError)return Response.json({error:error.message},{status:error.message==='locked'?429:error.message==='invalid'||error.message==='disabled'||error.message==='pending'?401:400,headers:noStore});
  console.error('admin session:',error instanceof Error?error.message:error);return Response.json({error:'server'},{status:502,headers:noStore});
 };
 
@@ -16,7 +16,7 @@ export async function GET(request:Request){
  try{
   const user=await session(request);
   const setup=!user&&await setupNeeded();
-  return Response.json({configured:true,setup,setupKey:setupKeyReady(),user},{headers:noStore});
+  return Response.json({configured:true,setup,setupKey:setupKeyReady(),registration:!user&&!setup&&await registrationOpen(),user},{headers:noStore});
  }catch(e){return fail(e);}
 }
 export async function POST(request:Request){

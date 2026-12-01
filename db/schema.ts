@@ -94,10 +94,21 @@ export const admins=pgTable('admins',{
  passwordHash:text('password_hash').notNull(),
  role:text('role',{enum:['admin','supervisor']}).notNull().default('admin'),
  mustChangePassword:boolean('must_change_password').notNull().default(false), // set when a supervisor gives a temporary password
+ pending:boolean('pending').notNull().default(false), // signed up with the team code; no access until a supervisor approves
+ phone:text('phone').notNull().default(''), // mobile given at sign-up, for the supervisor to check who it is
  disabled:boolean('disabled').notNull().default(false),
  createdBy:text('created_by').notNull().default(''),
  createdAt:ms('created_at').notNull(),
  lastLoginAt:ms('last_login_at'),
+});
+
+// Small admin settings set from the Team tab. "team_code": hash of the code people need to request team access
+// (no row = sign-up closed).
+export const adminSettings=pgTable('admin_settings',{
+ key:text('key').primaryKey(),
+ value:text('value').notNull(),
+ updatedBy:text('updated_by').notNull().default(''),
+ updatedAt:ms('updated_at').notNull(),
 });
 
 // Admin sign-in sessions; only the SHA-256 of the cookie token is stored.
