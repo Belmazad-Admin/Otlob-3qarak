@@ -117,7 +117,7 @@ function describe(d:Demand){
  return {type:label(d.type,'en'),where:d.locations.map(l=>label(l,'en')).join(' / '),size,budget,band:d.band?label(d.band,'en'):'',features:d.features.map(f=>label(f,'en')).join(', ')||'—'};
 }
 const sellerBlock=(s:Submitter,seller:{id:string;created:boolean})=>brokerLine(s)+
- `<p><strong>${s.broker?'Broker':'Seller'}</strong><br>Name: ${esc(s.name)}${s.broker?`<br>Brokerage: ${esc(s.company)}`:''}<br>Mobile: +20${s.mobile}${s.email?`<br>Website account: ${esc(s.email)}`:''}<br>Contact: <a href="${link(seller.id)}">${link(seller.id)}</a>${seller.created?' (new contact created from the website)':' (existing contact)'}</p>`;
+ `<p><strong>${s.broker?'Broker':'Seller'}</strong><br>Name: ${esc(s.name)}${s.broker?`<br>Brokerage: ${esc(s.company)}`:''}<br>Mobile: +20${s.mobile}${s.email?`<br>Website account: ${esc(s.email)}`:'<br>Sent as a guest (no website account)'}<br>Contact: <a href="${link(seller.id)}">${link(seller.id)}</a>${seller.created?' (new contact created from the website)':' (existing contact)'}</p>`;
 const contactAssoc=(id:string)=>({to:{id},types:[{associationCategory:'HUBSPOT_DEFINED',associationTypeId:TASK_TO_CONTACT}]});
 
 type TaskPlan={subject:string;body:string;associations:ReturnType<typeof contactAssoc>[];dealId?:string};

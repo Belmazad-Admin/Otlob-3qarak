@@ -121,6 +121,44 @@ export async function recordSubmission(user:User,s:{kind:SubmissionKind;ref:stri
  if(s.contactId&&user.hubspotContactId!==s.contactId)await db.update(users).set({hubspotContactId:s.contactId}).where(eq(users.id,user.id));
 }
 
+// ---- guests: buyer requests, offers and "keep looking" no longer need an account ----
+// Without a session, name, mobile and broker details come from the form (validated like the account's). Brakes: a
+// hidden "website" field people never see (bots fill it), and at most 5 guest submissions per IP per hour.
+const GUEST_LIMIT=5,GUEST_MS=60*60_000;
+async function guestAllowed(request:Request){
+ const db=getDb(),key=`guest:${clientIp(request)}`,now=Date.now();
+ const a=await db.select().from(loginAttempts).where(eq(loginAttempts.key,key)).then(r=>r[0]);
+ if(a&&now-a.windowStart<GUEST_MS&&a.count>=GUEST_LIMIT)return false;
+ if(!a)await db.insert(loginAttempts).values({key,count:1,windowStart:now});
+ else await db.update(loginAttempts).set(now-a.windowStart>GUEST_MS?{count:1,windowStart:now}:{count:a.count+1}).where(eq(loginAttempts.key,key));
+ return true;
+}
+export type Submitter={user:User|null;name:string;phone:string;broker:boolean;company:string;email?:string};
+// Wraps a public submission: the signed-in account when there is one, otherwise a guest. The handler gets the parsed
+// body and who is sending (account details always win over the form).
+export function submitterRoute(handler:(request:Request,body:Record<string,unknown>,who:Submitter)=>Promise<Response>){
+ return async(request:Request)=>{
+  if(!sameOrigin(request))return Response.json({status:'forbidden'},{status:403,headers:noStore});
+  const body=await request.json().catch(()=>({})) as Record<string,unknown>;
+  try{
+   const user=await currentUser(request);
+   let who:Submitter;
+   if(user)who={user,name:user.name,phone:'0'+user.phone,broker:user.isBroker,company:user.company,email:user.email};
+   else{
+    if(typeof body.website==='string'&&body.website.trim())return Response.json({status:'invalid',field:'body'},{status:400,headers:noStore}); // bot trap
+    who={user:null,name:typeof body.name==='string'?body.name:'',phone:typeof body.phone==='string'?body.phone:'',broker:body.broker===true,company:typeof body.company==='string'?body.company:''};
+   }
+   const res=await handler(request,body,who);res.headers.set('cache-control','no-store');return res;
+  }catch(error){
+   if(error instanceof InputError)return Response.json({status:'invalid',field:error.message},{status:400,headers:noStore});
+   console.error('submission:',error instanceof Error?error.message:error);return Response.json({status:'error'},{status:502,headers:noStore});
+  }
+ };
+}
+// Call after validation, just before sending a guest submission to HubSpot.
+// false = this IP already sent 5 guest submissions in the last hour (answer 429 'limited').
+export const guestBrake=(request:Request,who:Submitter)=>who.user?Promise.resolve(true):guestAllowed(request);
+
 // ---- route wrapper ----
 const noStore={'cache-control':'no-store'};
 export const sameOrigin=(request:Request)=>{const origin=request.headers.get('origin');return !origin||new URL(origin).host===new URL(request.url).host;};

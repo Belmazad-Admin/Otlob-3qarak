@@ -151,7 +151,8 @@ const Heading=({title,text}:{title:string;text:string})=><div className="adm-hea
 const showDetail=()=>{if(!window.matchMedia('(max-width:900px)').matches)return;setTimeout(()=>{const el=document.querySelector('.adm-detail,.adm-placeholder'),top=document.querySelector('.adm-top')?.getBoundingClientRect().height??0;if(el)window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-top-12,behavior:scrollBehavior()});},60);};
 const BackToList=({onBack}:{onBack:()=>void})=><button className="adm-link adm-back" onClick={()=>{onBack();window.scrollTo({top:0,behavior:scrollBehavior()});}}><ArrowLeft size={15}/>Back to list</button>;
 
-const AccountLink=({account,open}:{account:AccountRef;open:(id:number)=>void})=>account?<div><dt>Website account</dt><dd><button className="adm-link" onClick={()=>open(account.id)}><UserRound size={13}/>{account.email}</button></dd></div>:null;
+// Website submissions without an account (since December 2026 buyers and sellers may send as guests with name + mobile).
+const AccountLink=({account,open,guest=false}:{account:AccountRef;open:(id:number)=>void;guest?:boolean})=>account?<div><dt>Website account</dt><dd><button className="adm-link" onClick={()=>open(account.id)}><UserRound size={13}/>{account.email}</button></dd></div>:guest?<div><dt>Website account</dt><dd><span className="badge">Guest (no account)</span></dd></div>:null;
 
 function Buyers({onAuthLost,openAccount}:{onAuthLost:()=>void;openAccount:(id:number)=>void}){
  const [data,setData]=useState<{buyers:Buyer[];options:{locations:string[];features:string[]}}|null>(null);
@@ -170,7 +171,7 @@ function Buyers({onAuthLost,openAccount}:{onAuthLost:()=>void;openAccount:(id:nu
   <div className="adm-split">
    <ul className="adm-list" aria-label="Buyer requests">{!data?<li className="adm-empty">Loading requests…</li>:!list.length?<li className="adm-empty">No requests here.</li>:list.map(b=><li key={b.contactId}><button className={selected===b.contactId?'on':''} data-cat={catOf(b.publicPost.type)} onClick={()=>{setSelected(b.contactId);showDetail();}}>
     <span className="row1"><strong>{en(b.publicPost.type)} · {b.publicPost.locations.map(en).join(', ')}</strong><span className={`badge ${b.status}`}>{STATUS[b.status]}</span></span>
-    <span className="row2">{b.name} · {b.ref} · {date(b.createdAt)}{b.fromWebsite&&' · website'}</span>{b.broker&&<span><BrokerBadge company={b.broker.company}/></span>}{b.warning&&<span className="row3">⚠ {b.warning}</span>}</button></li>)}</ul>
+    <span className="row2">{b.name} · {b.ref} · {date(b.createdAt)}{b.fromWebsite&&(b.account?' · website':' · website guest')}</span>{b.broker&&<span><BrokerBadge company={b.broker.company}/></span>}{b.warning&&<span className="row3">⚠ {b.warning}</span>}</button></li>)}</ul>
    {current?<BuyerDetail key={current.contactId+current.status+current.reviewedAt} b={current} options={data!.options} onChanged={load} onAuthLost={onAuthLost} openAccount={openAccount} onBack={()=>setSelected(null)}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select a request to review it.</p></div>}
   </div></main>;
 }
@@ -197,7 +198,7 @@ function BuyerDetail({b,options,onChanged,onAuthLost,openAccount,onBack}:{b:Buye
    <a className="adm-btn" href={b.hubspotUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open in HubSpot</a></div>
   {b.warning&&<p className="adm-warn">⚠ {b.warning}. It was excluded automatically; approving will publish it anyway.</p>}
   <h3><LockKeyhole size={15}/>Private (team only)</h3>
-  <dl className="adm-private"><div><dt>Buyer</dt><dd>{b.name}</dd></div><div><dt>Mobile</dt><dd>{b.phone?<a href={`tel:${b.phone}`} dir="ltr"><Phone size={13}/>{b.phone}</a>:'—'}</dd></div>{b.email&&<div><dt>E-mail</dt><dd>{b.email}</dd></div>}<AccountLink account={b.account} open={openAccount}/>
+  <dl className="adm-private"><div><dt>Buyer</dt><dd>{b.name}</dd></div><div><dt>Mobile</dt><dd>{b.phone?<a href={`tel:${b.phone}`} dir="ltr"><Phone size={13}/>{b.phone}</a>:'—'}</dd></div>{b.email&&<div><dt>E-mail</dt><dd>{b.email}</dd></div>}<AccountLink account={b.account} open={openAccount} guest={b.fromWebsite}/>
    <div><dt>Submitted</dt><dd>{date(b.createdAt)}</dd></div><div><dt>HubSpot type</dt><dd>{b.original.type||'—'}</dd></div><div><dt>HubSpot locations</dt><dd>{b.original.locations||'—'}</dd></div><div><dt>HubSpot budget</dt><dd>{b.original.budget||'—'}</dd></div>{b.original.userType&&<div><dt>User type</dt><dd>{b.original.userType}</dd></div>}
    <div className="wide"><dt>Staff note</dt><dd className="note">{b.original.note||'—'}</dd></div>
    {b.reviewedAt&&<div className="wide"><dt>Last decision</dt><dd>{STATUS[b.status]} by {b.reviewedBy||'—'} · {date(b.reviewedAt)}{b.comment&&<><br/>“{b.comment}”</>}</dd></div>}</dl>
@@ -270,7 +271,7 @@ function OfferDetail({o,stages,onChanged,onAuthLost,openAccount,onBack}:{o:Offer
   <dl className="adm-private">
    <div><dt>Seller</dt><dd>{o.seller.name}{o.seller.url&&<> · <a href={o.seller.url} target="_blank" rel="noreferrer">HubSpot contact <ExternalLink size={12}/></a></>}</dd></div>
    <div><dt>Mobile</dt><dd>{o.seller.phone?<a href={`tel:${o.seller.phone}`} dir="ltr"><Phone size={13}/>{o.seller.phone}</a>:'—'}</dd></div>
-   <AccountLink account={o.seller.account} open={openAccount}/>
+   <AccountLink account={o.seller.account} open={openAccount} guest/>
    {o.buyer&&<div><dt>Buyer</dt><dd>{o.buyer.name} · <a href={o.buyer.url} target="_blank" rel="noreferrer">HubSpot contact <ExternalLink size={12}/></a></dd></div>}
    {o.request&&<div><dt>Buyer request</dt><dd>{o.request.ref} · {o.request.summary}</dd></div>}
    <div><dt>Property</dt><dd>{o.property}{o.area?` · ${o.area.toLocaleString('en-US')} m²`:''}</dd></div><div><dt>Asking price</dt><dd>{o.price?`${o.price.toLocaleString('en-US')} EGP`:'—'}</dd></div>

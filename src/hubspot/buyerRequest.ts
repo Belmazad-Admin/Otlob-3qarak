@@ -65,7 +65,7 @@ export async function submitBuyerRequest(r:PropertyRequest,email?:string):Promis
  const link=`https://app-eu1.hubspot.com/contacts/143644884/record/0-1/${contact.id}`;
  await createTeamCallTasks(`${taskTag(r)} Review new buyer request ${reference} – ${en(r.type)} · ${r.locations.map(en).join(' / ')}`,
   `<p><strong>A buyer submitted a request on belmazad.com.</strong> Review it in the website admin (Buyers → Pending), then approve, request changes or reject. It is not public until approved.</p>`+brokerLine(r)+
-  `<p><strong>Buyer</strong><br>Name: ${esc(r.name)}<br>Mobile: +20${mobile}${email?`<br>Website account: ${esc(email)}`:''}<br>Contact: <a href="${link}">${link}</a>${contact.created?' (new contact)':' (existing contact, wishlist updated)'}</p>`+
+  `<p><strong>Buyer</strong><br>Name: ${esc(r.name)}<br>Mobile: +20${mobile}${email?`<br>Website account: ${esc(email)}`:'<br>Sent as a guest (no website account)'}<br>Contact: <a href="${link}">${link}</a>${contact.created?' (new contact)':' (existing contact, wishlist updated)'}</p>`+
   `<p><strong>Request</strong><br>${esc(summary).replace(/\n/g,'<br>')}</p>`,[contact.id],[],'TODO');
  invalidateWishlist();
  return {status:'created',reference,contactId:contact.id};

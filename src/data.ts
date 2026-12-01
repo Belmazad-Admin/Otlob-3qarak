@@ -15,18 +15,20 @@ export const initialRequest:PropertyRequest={intent:'buy',type:'',locations:[],b
 export const validation={phone:/^(?:\+?20|0)?1[0125]\d{8}$/,maxBudget:200000000,minName:2};
 // Returns the key of the first problem on a wizard step (a message in src/content.ts), or null. The same check runs
 // on the server before a request is sent to HubSpot. WIZARD_FIELD maps each key to the input the wizard highlights.
-export function validateStep(s:number,r:PropertyRequest):string|null {
+export function validateStep(s:number,r:PropertyRequest,guest=false):string|null {
  const count=(n:number)=>Number.isFinite(n)&&n>=0;
  if(s===1&&!r.type)return 'typeError';
  if(s===2&&!r.locations.length)return 'locationError';
  if(s===3){if(!(r.budgetMin>0))return 'budgetMinError';if(!(r.budgetMax>=r.budgetMin))return 'budgetError';}
  if(s===4){if(!(r.sizeMin>0)||!Number.isFinite(r.sizeMin))return 'sizeMinError';if(!Number.isFinite(r.sizeMax)||!(r.sizeMax>=r.sizeMin))return 'sizeMaxError';
   if(!count(r.bedrooms))return 'bedroomsError';if(!count(r.bathrooms))return 'bathroomsError';}
+ // Guests (not signed in) type their name and mobile on the contact step; signed-in buyers send their account's.
+ if(s===6&&guest){if(r.name.trim().length<validation.minName)return 'nameError';if(!validation.phone.test(r.phone.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[s-]/g,'')))return 'mobileError';if(r.broker&&r.company.trim().length<2)return 'companyError';}
  if(s===6&&!r.consent)return 'consentError';
  return null;
 }
-export const WIZARD_FIELD:Record<string,string>={typeError:'w-type',locationError:'w-areas',budgetMinError:'w-budget-min',budgetError:'w-budget-max',sizeMinError:'w-size-min',sizeMaxError:'w-size-max',bedroomsError:'w-bedrooms',bathroomsError:'w-bathrooms',consentError:'w-consent'};
-// Name, mobile and broker details are no longer typed in the wizard: they come from the buyer's account at submit time.
+export const WIZARD_FIELD:Record<string,string>={typeError:'w-type',locationError:'w-areas',budgetMinError:'w-budget-min',budgetError:'w-budget-max',sizeMinError:'w-size-min',sizeMaxError:'w-size-max',bedroomsError:'w-bedrooms',bathroomsError:'w-bathrooms',consentError:'w-consent',nameError:'w-name',mobileError:'w-phone',companyError:'w-company'};
+// Name, mobile and broker details: typed on step 6 by guests; for signed-in buyers they come from the account on the server.
 // A public buyer request. Live HubSpot posts set `live`; 0 for size or max budget means "not specified" / "no upper limit".
 export interface Demand {id:string;type:string;locations:string[];min:number;max:number;sizeMin:number;sizeMax:number;features:string[];matches?:number;posted:string;note:string;bedrooms?:number;bathrooms?:number;approx?:boolean;band?:string;createdAt?:string;updatedAt?:string;live?:boolean;}
 export const requests:Demand[]=[
