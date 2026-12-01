@@ -58,9 +58,14 @@ The "طلبات المشترين" feed and the seller matching read real buyer r
 ## Team admin (`/admin`)
 The admin is a private team page; the HubSpot data it shows is never sent to the public site.
 
-- **Login:** the shared team password `ADMIN_PASSWORD` (in `.env.local`) plus the person's name, which is recorded on every decision.
-  - Sessions are HMAC-signed, HttpOnly, SameSite=Strict cookies lasting 12 hours; changing the password logs everyone out.
-  - Five failed attempts lock an IP for 15 minutes.
+- **Login (December 2026): personal admin accounts** (`src/admin/auth.ts`, Postgres `admins` + `admin_sessions`, migration `drizzle/0003_admin_team.sql`). Each admin signs in with their own e-mail and password; their name is recorded on every decision.
+  - **First supervisor:** while no admin exists, /admin shows "Create the supervisor account". It asks for `ADMIN_PASSWORD` as a one-time setup key, then the supervisor's own name, e-mail and password. Once any admin exists, `ADMIN_PASSWORD` no longer opens anything (it can stay set; `ADMIN_SESSION_SECRET` is no longer used).
+  - Roles: **admin** (Matches, Buyers, Sellers, Accounts, AI chat) and **supervisor** (all of those plus **Team**).
+  - New admins and password resets get a 12-character temporary password, shown once to the supervisor; the admin must choose their own (10+ characters) before anything else works (`mustChangePassword`, enforced on the server). Everyone can change their own password from "Password" in the header (signs out their other devices).
+  - Sessions: random token in an HttpOnly, SameSite=Strict cookie (12 hours), stored hashed, so signing out, a reset or switching an admin off ends their session at once.
+  - Lockout: 5 failed sign-ins per e-mail or 20 per IP lock for 15 minutes (shared `login_attempts` table).
+- **Team** (supervisors only; `src/admin/team.ts`, `src/admin/activity.ts`, `/api/admin/team`, `/api/admin/activity`): every admin with role, last sign-in and this week's work by area; "Everyone" or one admin's activity timeline for today / 7 days / 30 days / all time (sign-ins hidden unless ticked); Add admin, Reset password, Make supervisor / regular admin, Switch off / on. Nobody can change their own access there, and the last active supervisor can't be switched off or demoted.
+  - **Activity log** (`admin_activity`): actions only, never page views — buyer approve / reject / changes / public-post edit (with the comment), match status and notes, "Find matches now", seller stage, notes and follow-up tasks, website-account resets and disable/enable, team changes, sign-in/out and password changes. Logging never blocks the action. Decisions made before December 2026 only have the typed names already stored in HubSpot and the matches table.
   - Production: also put an access layer with 2FA (SSO or Vercel Deployment Protection) in front of `/admin`.
 - **Buyers** (`src/admin/buyers.ts`, `/api/admin/buyers`): every Buyer Wishlist request with status filters, search, private details (name, phone, staff note, "Open in HubSpot"), an editable public post with a live Arabic/English preview, and actions.
   - Approve and publish.

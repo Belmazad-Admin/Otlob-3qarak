@@ -44,6 +44,12 @@ export async function setDisabled(id:number,disabled:boolean){
  if(disabled)await endAllSessions(id);
 }
 
+// "e-mail (#id)" label for the admin activity log.
+export async function accountLabel(id:number){
+ const r=await getDb().select({email:users.email}).from(users).where(eq(users.id,id)).then(r=>r[0]);
+ return r?`${r.email} (#${id})`:`Account #${id}`;
+}
+
 // HubSpot contact ID → website account, for the "Account" link on Buyers and Sellers rows.
 export async function accountsByContact(){
  const out=new Map<string,{id:number;email:string}>();

@@ -48,6 +48,7 @@ export async function updateOffer(id:string,input:{stageId?:string;notes?:string
  if(input.notes!==undefined)props.website_team_notes=String(input.notes).slice(0,5000);
  if(!Object.keys(props).length)throw new OfferError('empty');
  await hubspot(`/crm/v3/objects/deals/${id}`,{method:'PATCH',body:{properties:props}});
+ return pipeline.stages.find(s=>s.id===input.stageId)?.label??''; // new stage name, for the activity log
 }
 
 export async function followUpOffer(id:string,note:string,reviewer:string){

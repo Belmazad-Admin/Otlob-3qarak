@@ -1,5 +1,6 @@
 import {adminRoute} from '@/src/admin/auth';
-import {accountDetail,AccountError,resetPassword,setDisabled} from '@/src/admin/accounts';
+import {accountDetail,accountLabel,AccountError,resetPassword,setDisabled} from '@/src/admin/accounts';
+import {logActivity} from '@/src/admin/activity';
 
 // Team only. GET: the account's requests and offers with current status.
 // POST {action:'reset'}: temporary password (shown once). POST {action:'disable'|'enable'}.
@@ -15,8 +16,8 @@ export const POST=adminRoute(async(request:Request,user,ctx:Ctx)=>{
  const id=await guard(ctx);if(id==null)return Response.json({error:'id'},{status:400});
  const {action}=await request.json().catch(()=>({})) as {action?:string};
  try{
-  if(action==='reset'){const password=await resetPassword(id);console.log(`account ${id}: password reset by ${user.name}`);return Response.json({password});}
-  if(action==='disable'||action==='enable'){await setDisabled(id,action==='disable');console.log(`account ${id}: ${action}d by ${user.name}`);return Response.json({ok:true});}
+  if(action==='reset'){const password=await resetPassword(id);await logActivity(user,'accounts','reset_password',await accountLabel(id));return Response.json({password});}
+  if(action==='disable'||action==='enable'){await setDisabled(id,action==='disable');await logActivity(user,'accounts',action,await accountLabel(id));return Response.json({ok:true});}
   return Response.json({error:'action'},{status:400});
  }catch(e){return fail(e);}
 });

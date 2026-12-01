@@ -84,5 +84,43 @@ export const matches=pgTable('matches',{
  updatedAt:ms('updated_at').notNull(),
 },t=>[uniqueIndex('matches_pair').on(t.buyerContactId,t.sellerDealId),index('matches_status').on(t.status)]);
 
+// Team admin accounts for /admin (separate from buyer/seller `users`). role: admin | supervisor. Supervisors also
+// see the Team tab: add/disable admins, reset passwords and follow everyone's activity. The first supervisor is
+// created once with the ADMIN_PASSWORD setup key (src/admin/auth.ts).
+export const admins=pgTable('admins',{
+ id:serial('id').primaryKey(),
+ email:text('email').notNull().unique(), // lower case
+ name:text('name').notNull(),
+ passwordHash:text('password_hash').notNull(),
+ role:text('role',{enum:['admin','supervisor']}).notNull().default('admin'),
+ mustChangePassword:boolean('must_change_password').notNull().default(false), // set when a supervisor gives a temporary password
+ disabled:boolean('disabled').notNull().default(false),
+ createdBy:text('created_by').notNull().default(''),
+ createdAt:ms('created_at').notNull(),
+ lastLoginAt:ms('last_login_at'),
+});
+
+// Admin sign-in sessions; only the SHA-256 of the cookie token is stored.
+export const adminSessions=pgTable('admin_sessions',{
+ tokenHash:text('token_hash').primaryKey(),
+ adminId:integer('admin_id').notNull().references(()=>admins.id,{onDelete:'cascade'}),
+ expiresAt:ms('expires_at').notNull(),
+ createdAt:ms('created_at').notNull(),
+},t=>[index('admin_sessions_admin').on(t.adminId)]);
+
+// What each admin did (actions only, never page views), for the supervisor's Team tab. The name is copied so the
+// log still reads correctly if an admin is renamed or removed.
+export const adminActivity=pgTable('admin_activity',{
+ id:serial('id').primaryKey(),
+ adminId:integer('admin_id').references(()=>admins.id,{onDelete:'set null'}),
+ adminName:text('admin_name').notNull(),
+ area:text('area').notNull(), // session | buyers | sellers | matches | accounts | team
+ action:text('action').notNull(), // e.g. approve, reject, status, notes, follow_up, reset, disable, sign_in
+ target:text('target').notNull().default(''), // readable label: BM ref, account e-mail, match #id, admin e-mail
+ detail:text('detail').notNull().default(''), // short extra text: new status, comment (trimmed)
+ createdAt:ms('created_at').notNull(),
+},t=>[index('admin_activity_admin').on(t.adminId,t.createdAt),index('admin_activity_time').on(t.createdAt)]);
+
 export type User=typeof users.$inferSelect;
+export type Admin=typeof admins.$inferSelect;
 export type Submission=typeof submissions.$inferSelect;

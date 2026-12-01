@@ -1,7 +1,7 @@
 'use client';
 // Team admin: Buyers (wishlist approvals) and Sellers (offers). All data comes from /api/admin/* (HubSpot-backed).
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {Check,X,MessageSquare,ExternalLink,LogOut,RefreshCw,Search,MapPin,Phone,LockKeyhole,Eye,RotateCcw,Save,Send,Users,Home,UserRound,KeyRound,Ban,Mail,Sparkles,ArrowLeft,Handshake,PhoneCall} from 'lucide-react';
+import {Check,X,MessageSquare,ExternalLink,LogOut,RefreshCw,Search,MapPin,Phone,LockKeyhole,Eye,RotateCcw,Save,Send,Users,Home,UserRound,KeyRound,Ban,Mail,Sparkles,ArrowLeft,Handshake,PhoneCall,ShieldCheck,UserPlus,UserCog,History} from 'lucide-react';
 import {label} from '../content';
 import PropertyIcon from '../PropertyIcon';
 import BrandLogo from '../BrandLogo';
@@ -33,39 +33,88 @@ async function api<T>(url:string,init?:RequestInit):Promise<T>{
  return data as T;
 }
 
+type Me={id:number;name:string;email:string;role:'admin'|'supervisor';mustChangePassword:boolean};
+type SessionInfo={configured:boolean;setup?:boolean;setupKey?:boolean;user:Me|null};
+type Tab='matches'|'buyers'|'sellers'|'accounts'|'ai'|'team'|'password';
+
 export default function AdminApp(){
- const [me,setMe]=useState<{configured:boolean;user:{name:string}|null}|null>(null);
+ const [me,setMe]=useState<SessionInfo|null>(null);
  // Matches (pairs to call) come first: they are the team's highest-priority work.
- const [tab,setTab]=useState<'matches'|'buyers'|'sellers'|'accounts'|'ai'>('matches');
+ const [tab,setTab]=useState<Tab>('matches');
  const [newMatches,setNewMatches]=useState(0);
  const [focusAccount,setFocusAccount]=useState<number|null>(null);
  const openAccount=useCallback((id:number)=>{setFocusAccount(id);setTab('accounts');},[]);
- const check=useCallback(()=>{api<{configured:boolean;user:{name:string}|null}>('/api/admin/session').then(setMe).catch(()=>setMe({configured:false,user:null}));},[]);
+ const check=useCallback(()=>{api<SessionInfo>('/api/admin/session').then(setMe).catch(()=>setMe({configured:false,user:null}));},[]);
  useEffect(()=>{check();document.documentElement.dir='ltr';document.documentElement.lang='en';},[check]);
  if(!me)return <div className="adm-center">Loading…</div>;
- if(!me.user)return <Login configured={me.configured} onDone={check}/>;
+ if(!me.user)return me.setup?<Setup keyReady={!!me.setupKey} onDone={check}/>:<Login configured={me.configured} onDone={check}/>;
+ if(me.user.mustChangePassword)return <div className="adm-center"><div className="adm-login-wrap"><LoginSide/><ChangePassword forced me={me.user} onDone={check} onAuthLost={check}/></div></div>;
+ const supervisor=me.user.role==='supervisor';
+ const tabs:[Tab,string,typeof Users][]=[['matches','Matches',Handshake],['buyers','Buyers',Users],['sellers','Sellers',Home],['accounts','Accounts',UserRound],['ai','AI chat',Sparkles],...(supervisor?[['team','Team',ShieldCheck]] as [Tab,string,typeof Users][]:[])];
  return <div className="adm">
   <header className="adm-top"><span className="adm-brand" role="img" aria-label="belmazad.com team admin"><BrandLogo lang="en"/> <small>team admin</small></span>
-   <nav className="adm-tabs" aria-label="Sections"><button aria-pressed={tab==='matches'} className={`adm-tab-matches${tab==='matches'?' on':''}`} onClick={()=>setTab('matches')}><Handshake size={16}/>Matches{newMatches>0&&<span className="adm-tab-count" aria-label={`${newMatches} new`}>{newMatches}</span>}</button><button aria-pressed={tab==='buyers'} className={tab==='buyers'?'on':''} onClick={()=>setTab('buyers')}><Users size={16}/>Buyers</button><button aria-pressed={tab==='sellers'} className={tab==='sellers'?'on':''} onClick={()=>setTab('sellers')}><Home size={16}/>Sellers</button><button aria-pressed={tab==='accounts'} className={tab==='accounts'?'on':''} onClick={()=>{setFocusAccount(null);setTab('accounts');}}><UserRound size={16}/>Accounts</button><button aria-pressed={tab==='ai'} className={tab==='ai'?'on':''} onClick={()=>setTab('ai')}><Sparkles size={16}/>AI chat</button></nav>
-   <ThemeToggle label="Switch light and dark mode"/><span className="adm-user"><LockKeyhole size={14}/>{me.user.name}<button className="adm-link" onClick={()=>api('/api/admin/session',{method:'DELETE'}).then(check)}><LogOut size={15}/>Log out</button></span></header>
-  {tab==='matches'?<Matches onAuthLost={check} onCount={setNewMatches}/>:tab==='buyers'?<Buyers onAuthLost={check} openAccount={openAccount}/>:tab==='sellers'?<Sellers onAuthLost={check} openAccount={openAccount}/>:tab==='accounts'?<Accounts key={focusAccount??'all'} focus={focusAccount} onAuthLost={check}/>:<AiUsage onAuthLost={check}/>}
+   <nav className="adm-tabs" aria-label="Sections">{tabs.map(([k,name,Icon])=><button key={k} aria-pressed={tab===k} className={`${k==='matches'?'adm-tab-matches':''}${tab===k?' on':''}`.trim()} onClick={()=>{if(k==='accounts')setFocusAccount(null);setTab(k);}}><Icon size={16}/>{name}{k==='matches'&&newMatches>0&&<span className="adm-tab-count" aria-label={`${newMatches} new`}>{newMatches}</span>}</button>)}</nav>
+   <ThemeToggle label="Switch light and dark mode"/><span className="adm-user"><LockKeyhole size={14}/>{me.user.name}{supervisor&&<span className="badge supervisor">Supervisor</span>}<button className="adm-link" aria-pressed={tab==='password'} onClick={()=>setTab('password')}><KeyRound size={15}/>Password</button><button className="adm-link" onClick={()=>api('/api/admin/session',{method:'DELETE'}).then(check)}><LogOut size={15}/>Log out</button></span></header>
+  {tab==='matches'?<Matches onAuthLost={check} onCount={setNewMatches}/>:tab==='buyers'?<Buyers onAuthLost={check} openAccount={openAccount}/>:tab==='sellers'?<Sellers onAuthLost={check} openAccount={openAccount}/>:tab==='accounts'?<Accounts key={focusAccount??'all'} focus={focusAccount} onAuthLost={check}/>:tab==='team'&&supervisor?<Team me={me.user} onAuthLost={check}/>:tab==='password'?<main className="adm-main"><Heading title="Your password" text="Change the password you use to sign in to the team admin."/><ChangePassword me={me.user} onDone={()=>setTab('matches')} onAuthLost={check}/></main>:<AiUsage onAuthLost={check}/>}
  </div>;
 }
 
+// Blue brand panel beside the form, like the wizard's blue panel on the public page.
+const LoginSide=()=><div className="adm-login-side"><span className="adm-brand" role="img" aria-label="belmazad.com"><BrandLogo lang="en"/></span><h2>Buyer requests, seller offers and accounts, in one place.</h2><p lang="ar" dir="rtl">السوق في إيدك.</p></div>;
+const statusOf=(err:unknown)=>(err as {status?:number}).status,codeOf=(err:unknown)=>(err as Error).message;
+
 function Login({configured,onDone}:{configured:boolean;onDone:()=>void}){
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- // Blue brand panel beside the form, like the wizard's blue panel on the public page.
- const side=<div className="adm-login-side"><span className="adm-brand" role="img" aria-label="belmazad.com"><BrandLogo lang="en"/></span><h2>Buyer requests, seller offers and accounts, in one place.</h2><p lang="ar" dir="rtl">السوق في إيدك.</p></div>;
- if(!configured)return <div className="adm-center"><div className="adm-login-wrap">{side}<div className="adm-login"><h1>Team admin</h1><p>The admin is not set up yet: add an <code>ADMIN_PASSWORD</code> of at least 12 characters to the server settings (<code>.env.local</code> locally).</p></div></div></div>;
- return <div className="adm-center"><div className="adm-login-wrap">{side}<form className="adm-login" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('');
-  try{await api('/api/admin/session',{method:'POST',body:JSON.stringify({name:f.get('name'),password:f.get('password')})});onDone();}
-  catch(err){const s=(err as {status?:number}).status;setError(s===429?'Too many attempts. Wait 15 minutes and try again.':s===400?'Enter your name.':'Wrong password.');}
+ if(!configured)return <div className="adm-center"><div className="adm-login-wrap"><LoginSide/><div className="adm-login"><h1>Team admin</h1><p>The admin is not set up yet: it needs the database (<code>DATABASE_URL</code>) in the server settings.</p></div></div></div>;
+ return <div className="adm-center"><div className="adm-login-wrap"><LoginSide/><form className="adm-login" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('');
+  try{await api('/api/admin/session',{method:'POST',body:JSON.stringify({email:f.get('email'),password:f.get('password')})});onDone();}
+  catch(err){const s=statusOf(err);setError(s===429?'Too many attempts. Wait 15 minutes and try again.':codeOf(err)==='disabled'?'This admin account is switched off. Ask your supervisor.':s===401?'Wrong e-mail or password.':'Could not sign in. Try again.');}
   finally{setBusy(false);}}}>
-  <h1>Team admin</h1><p>Your name is recorded on every approval you make.</p>
-  <label>Your name<input name="name" autoComplete="name" required minLength={2}/></label>
-  <label>Team password<PasswordInput name="password" autoComplete="current-password" required showLabel="Show password" hideLabel="Hide password"/></label>
+  <h1>Team admin</h1><p>Sign in with your own admin account. Everything you do is recorded under your name.</p>
+  <label>E-mail<input name="email" type="email" autoComplete="username" required/></label>
+  <label>Password<PasswordInput name="password" autoComplete="current-password" required showLabel="Show password" hideLabel="Hide password"/></label>
   {error&&<p className="adm-error" role="alert">{error}</p>}
   <button className="adm-btn primary" disabled={busy}>{busy?'Signing in…':'Sign in'}</button></form></div></div>;
+}
+
+// One-time: no admin exists yet. The person with the setup key (ADMIN_PASSWORD) creates the first supervisor.
+function Setup({keyReady,onDone}:{keyReady:boolean;onDone:()=>void}){
+ const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+ if(!keyReady)return <div className="adm-center"><div className="adm-login-wrap"><LoginSide/><div className="adm-login"><h1>Set up the team admin</h1><p>No admin accounts exist yet. Add an <code>ADMIN_PASSWORD</code> of at least 12 characters to the server settings; it is the one-time key for creating the first supervisor.</p></div></div></div>;
+ return <div className="adm-center"><div className="adm-login-wrap"><LoginSide/><form className="adm-login" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setError('');
+  if(f.get('password')!==f.get('confirm')){setError('The two new passwords are different.');return;}
+  setBusy(true);
+  try{await api('/api/admin/session',{method:'POST',body:JSON.stringify({setup:true,key:f.get('key'),name:f.get('name'),email:f.get('email'),password:f.get('password')})});onDone();}
+  catch(err){const c=codeOf(err),s=statusOf(err);setError(s===429?'Too many attempts. Wait 15 minutes and try again.':c==='invalid'?'Wrong setup key.':c==='setup-closed'?'Setup is already done. Sign in instead.':c==='email'?'Enter a valid e-mail.':c==='name'?'Enter your name.':c==='password'?'Use at least 10 characters for your password.':'Could not create the account. Try again.');if(c==='setup-closed')onDone();}
+  finally{setBusy(false);}}}>
+  <h1>Create the supervisor account</h1><p>First time only. Enter the current team password as the setup key, then choose your own e-mail and password. After this, the team password no longer opens the admin: everyone signs in with their own account, which you add in the Team tab.</p>
+  <label>Setup key (current team password)<PasswordInput name="key" autoComplete="off" required showLabel="Show key" hideLabel="Hide key"/></label>
+  <label>Your name<input name="name" autoComplete="name" required minLength={2}/></label>
+  <label>Your e-mail<input name="email" type="email" autoComplete="username" required/></label>
+  <label>New password (10+ characters)<PasswordInput name="password" autoComplete="new-password" required minLength={10} showLabel="Show password" hideLabel="Hide password"/></label>
+  <label>New password again<PasswordInput name="confirm" autoComplete="new-password" required minLength={10} showLabel="Show password" hideLabel="Hide password"/></label>
+  {error&&<p className="adm-error" role="alert">{error}</p>}
+  <button className="adm-btn primary" disabled={busy}>{busy?'Creating…':'Create supervisor account'}</button></form></div></div>;
+}
+
+// Change your own password. "forced": first sign-in with a temporary password from a supervisor.
+function ChangePassword({me,forced=false,onDone,onAuthLost}:{me:Me;forced?:boolean;onDone:()=>void;onAuthLost:()=>void}){
+ const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [done,setDone]=useState(false);
+ return <form className={forced?'adm-login':'adm-card adm-login adm-password'} onSubmit={async e=>{e.preventDefault();const form=e.currentTarget,f=new FormData(form);setError('');
+  if(f.get('password')!==f.get('confirm')){setError('The two new passwords are different.');return;}
+  setBusy(true);
+  try{await api('/api/admin/session',{method:'PATCH',body:JSON.stringify({current:f.get('current'),password:f.get('password')})});form.reset();if(forced)onDone();else setDone(true);}
+  catch(err){const c=codeOf(err);if(c==='unauthorized'){onAuthLost();return;}setError(c==='invalid'?'Your current password is wrong.':c==='same'?'Choose a password different from the current one.':c==='password'?'Use at least 10 characters.':'Could not change the password. Try again.');}
+  finally{setBusy(false);}}}>
+  {forced&&<><h1>Choose your password</h1><p>Hi {me.name}. You signed in with a temporary password; choose your own to continue.</p></>}
+  {!forced&&<p>Signed in as <strong>{me.email}</strong>. Changing it signs you out on other devices.</p>}
+  <label>{forced?'Temporary password':'Current password'}<PasswordInput name="current" autoComplete="current-password" required showLabel="Show password" hideLabel="Hide password"/></label>
+  <label>New password (10+ characters)<PasswordInput name="password" autoComplete="new-password" required minLength={10} showLabel="Show password" hideLabel="Hide password"/></label>
+  <label>New password again<PasswordInput name="confirm" autoComplete="new-password" required minLength={10} showLabel="Show password" hideLabel="Hide password"/></label>
+  {error&&<p className="adm-error" role="alert">{error}</p>}
+  {done&&<p className="adm-ok" role="status">Password changed.</p>}
+  <button className="adm-btn primary" disabled={busy}>{busy?'Saving…':'Save new password'}</button>
+  {forced&&<button type="button" className="adm-link" onClick={()=>api('/api/admin/session',{method:'DELETE'}).then(onAuthLost)}><LogOut size={15}/>Log out</button>}</form>;
 }
 
 // Page title for each tab: big display type, as on the public site.
@@ -373,4 +422,138 @@ function MatchCard({r,onChanged,onAuthLost}:{r:MatchRow;onChanged:()=>void;onAut
   <label className="adm-comment">Team notes<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} maxLength={5000} placeholder="e.g. buyer wants to visit Saturday; seller flexible on price"/></label>
   <div className="adm-actions"><button className="adm-btn" disabled={!!busy||notes===r.notes} onClick={()=>save({notes},'notes')}><Save size={16}/>{busy==='notes'?'Saving…':'Save notes'}</button>{msg&&<span className={msg.ok?'adm-ok':'adm-error'} role={msg.ok?'status':'alert'}>{msg.text}</span>}</div>
  </li>;
+}
+
+// ---- Team (supervisors only): admin accounts, what each one did, and their access ----
+type TeamMember={id:number;name:string;email:string;role:'admin'|'supervisor';disabled:boolean;mustChangePassword:boolean;createdBy:string;createdAt:number;lastLoginAt:number|null;week:{total:number;byArea:Record<string,number>;last:number}};
+type Activity={id:number;adminId:number|null;adminName:string;area:string;action:string;target:string;detail:string;createdAt:number};
+const AREA:Record<string,string>={matches:'Matches',buyers:'Buyers',sellers:'Sellers',accounts:'Accounts',team:'Team',session:'Sign-in'};
+const PERIODS=[['today','Today'],['week','Last 7 days'],['month','Last 30 days'],['all','All time']] as const;
+type Period=typeof PERIODS[number][0];
+const periodStart=(p:Period)=>{const d=new Date();if(p==='today'){d.setHours(0,0,0,0);return d.getTime();}return p==='week'?Date.now()-7*864e5:p==='month'?Date.now()-30*864e5:0;};
+// One readable line per logged action; free text (comments, notes) is shown under it.
+function describeActivity(a:Activity):{text:string;note:string}{
+ const t=a.target,d=a.detail;
+ const lines:Record<string,()=>{text:string;note?:string}>={
+  'buyers:approve':()=>({text:`Approved buyer request ${t}`,note:d==='public post edited'?'':d}),
+  'buyers:reject':()=>({text:`Rejected buyer request ${t}`,note:d}),
+  'buyers:changes':()=>({text:`Asked for changes on buyer request ${t}`,note:d}),
+  'buyers:save':()=>({text:`Edited the public post of ${t}`}),
+  'matches:status':()=>({text:`Moved ${t} to “${MATCH_STATUS[d as MatchStatus]??d}”`}),
+  'matches:notes':()=>({text:`Saved notes on ${t}`,note:d}),
+  'matches:run_matcher':()=>({text:'Ran “Find matches now”'}),
+  'sellers:stage':()=>({text:`Moved ${t} to “${d||'another stage'}”`}),
+  'sellers:notes':()=>({text:`Saved notes on ${t}`,note:d}),
+  'sellers:follow_up':()=>({text:`Created a follow-up call task for ${t}`,note:d}),
+  'accounts:reset_password':()=>({text:`Reset the password of website account ${t}`}),
+  'accounts:disable':()=>({text:`Disabled website account ${t}`}),
+  'accounts:enable':()=>({text:`Enabled website account ${t}`}),
+  'team:add_admin':()=>({text:`Added ${d==='supervisor'?'supervisor':'admin'} ${t}`}),
+  'team:reset_password':()=>({text:`Reset the admin password of ${t}`}),
+  'team:disable':()=>({text:`Switched off admin ${t}`}),
+  'team:enable':()=>({text:`Switched on admin ${t}`}),
+  'team:role':()=>({text:`Made ${t} ${d==='supervisor'?'a supervisor':'an admin'}`}),
+  'session:sign_in':()=>({text:'Signed in'}),'session:sign_out':()=>({text:'Signed out'}),
+  'session:setup':()=>({text:'Created the first supervisor account'}),'session:change_password':()=>({text:'Changed their own password'}),
+ };
+ const r=lines[`${a.area}:${a.action}`]?.()??{text:`${a.action.replace(/_/g,' ')} ${t}`.trim(),note:d};
+ return {text:r.text,note:r.note??''};
+}
+
+function Team({me,onAuthLost}:{me:Me;onAuthLost:()=>void}){
+ const [team,setTeam]=useState<TeamMember[]|null>(null);const [error,setError]=useState('');
+ const [selected,setSelected]=useState<number|'all'|'add'>('all');const [period,setPeriod]=useState<Period>('week');const [query,setQuery]=useState('');
+ const load=useCallback(()=>{api<{team:TeamMember[]}>('/api/admin/team').then(d=>{setTeam(d.team);setError('');}).catch(e=>{if(statusOf(e)===401)onAuthLost();else setError('Could not load the team.');});},[onAuthLost]);
+ useEffect(()=>{load();},[load]);
+ const q=query.toLowerCase();
+ const list=(team??[]).filter(m=>!q||`${m.name} ${m.email}`.toLowerCase().includes(q));
+ const current=typeof selected==='number'?team?.find(m=>m.id===selected)??null:null;
+ const active=(team??[]).filter(m=>!m.disabled);
+ return <main className="adm-main">
+  <Heading title="Team" text="Your admins, what each one did, and who can sign in. Only supervisors see this tab."/>
+  <div className="adm-bar"><div className="adm-chips"><span className="chip">Active admins <b>{team?active.length:'…'}</b></span><span className="chip">Actions in the last 7 days <b>{team?team.reduce((s,m)=>s+m.week.total,0):'…'}</b></span></div>
+   <label className="adm-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search name or e-mail…" aria-label="Search admins"/></label>
+   <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button>
+   <button className="adm-btn primary" onClick={()=>{setSelected('add');showDetail();}}><UserPlus size={15}/>Add admin</button></div>
+  {error&&<p className="adm-error" role="alert">{error}</p>}
+  <div className="adm-split">
+   <ul className="adm-list" aria-label="Admins">
+    <li><button className={selected==='all'?'on':''} onClick={()=>{setSelected('all');showDetail();}}><span className="row1"><strong>Everyone</strong><History size={15}/></span><span className="row2">All admins’ activity in one timeline</span></button></li>
+    {!team?<li className="adm-empty">Loading…</li>:list.map(m=><li key={m.id}><button className={selected===m.id?'on':''} onClick={()=>{setSelected(m.id);showDetail();}}>
+     <span className="row1"><strong>{m.name}{m.id===me.id?' (you)':''}</strong>{m.disabled?<span className="badge rejected">Switched off</span>:m.role==='supervisor'?<span className="badge supervisor">Supervisor</span>:null}</span>
+     <span className="row2">{m.email}</span>
+     <span className="row2">{plural(m.week.total,'action')} this week · last sign-in {ms(m.lastLoginAt)}</span>{m.mustChangePassword&&<span><span className="badge pending">Temporary password</span></span>}</button></li>)}</ul>
+   {selected==='add'?<AddAdmin onCreated={load} onAdded={id=>setSelected(id)} onAuthLost={onAuthLost} onBack={()=>setSelected('all')}/>
+    :<section className="adm-card adm-detail" aria-label={current?`Admin ${current.email}`:'All activity'}>
+     <BackToList onBack={()=>setSelected('all')}/>
+     {current?<MemberHead key={`${current.id}-${current.role}-${current.disabled}`} m={current} me={me} onChanged={load} onAuthLost={onAuthLost}/>:<div className="adm-detail-head"><div><h2>Everyone’s activity</h2></div></div>}
+     <div className="adm-chips adm-periods" role="group" aria-label="Period">{PERIODS.map(([k,name])=><button key={k} aria-pressed={period===k} className={`chip ${period===k?'on':''}`} onClick={()=>setPeriod(k)}>{name}</button>)}</div>
+     <ActivityList key={`${current?.id??'all'}-${period}`} adminId={current?.id??null} from={periodStart(period)} showNames={!current} onAuthLost={onAuthLost}/>
+    </section>}
+  </div></main>;
+}
+
+function MemberHead({m,me,onChanged,onAuthLost}:{m:TeamMember;me:Me;onChanged:()=>void;onAuthLost:()=>void}){
+ const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);const [temp,setTemp]=useState('');
+ const self=m.id===me.id;
+ async function act(body:{action:string;role?:string},confirmText:string){
+  if(!confirm(confirmText))return;
+  setBusy(body.action);setMsg(null);setTemp('');
+  try{const r=await api<{password?:string}>(`/api/admin/team/${m.id}`,{method:'POST',body:JSON.stringify(body)});
+   if(r.password){setTemp(r.password);setMsg({ok:true,text:`Give this temporary password to ${m.name} privately (it is shown only once). They must choose their own at their next sign-in.`});}
+   else{setMsg({ok:true,text:'Saved.'});onChanged();}}
+  catch(e){if(statusOf(e)===401)onAuthLost();else{const c=codeOf(e);setMsg({ok:false,text:c==='last-supervisor'?'There must always be at least one active supervisor.':c==='self'?'You can’t change your own access here.':'Could not save. Try again.'});}}
+  finally{setBusy('');}
+ }
+ const by=Object.entries(m.week.byArea).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${AREA[k]??k} ${n}`).join(' · ');
+ return <>
+  <div className="adm-detail-head"><div><h2>{m.name}{self?' (you)':''}</h2>{m.role==='supervisor'?<span className="badge supervisor">Supervisor</span>:<span className="badge">Admin</span>}{m.disabled&&<> <span className="badge rejected">Switched off</span></>}</div></div>
+  <dl className="adm-private"><div><dt>E-mail</dt><dd><a href={`mailto:${m.email}`}><Mail size={13}/>{m.email}</a></dd></div><div><dt>Last sign-in</dt><dd>{ms(m.lastLoginAt)}</dd></div>
+   <div><dt>This week</dt><dd>{m.week.total?`${plural(m.week.total,'action')} · ${by}`:'No actions'}</dd></div><div><dt>Last action</dt><dd>{ms(m.week.last||null)}</dd></div>
+   <div><dt>Added</dt><dd>{ms(m.createdAt)}{m.createdBy&&m.createdBy!=='setup'?` by ${m.createdBy}`:''}</dd></div><div><dt>Password</dt><dd>{m.mustChangePassword?'Temporary – not changed yet':'Their own'}</dd></div></dl>
+  {temp&&<p className="adm-temp" dir="ltr">Temporary password: <code>{temp}</code></p>}
+  {msg&&<p className={msg.ok?'adm-ok':'adm-error'} role={msg.ok?'status':'alert'}>{msg.text}</p>}
+  {!self&&<div className="adm-actions">
+   <button className="adm-btn" disabled={!!busy} onClick={()=>act({action:'reset'},`Reset the admin password for ${m.email}? They will be signed out and must use the new temporary password.`)}><KeyRound size={16}/>{busy==='reset'?'Resetting…':'Reset password'}</button>
+   <button className="adm-btn" disabled={!!busy} onClick={()=>act({action:'role',role:m.role==='supervisor'?'admin':'supervisor'},m.role==='supervisor'?`Make ${m.name} a regular admin? They will lose the Team tab.`:`Make ${m.name} a supervisor? They will see the Team tab and can manage every admin.`)}><UserCog size={16}/>{busy==='role'?'Saving…':m.role==='supervisor'?'Make regular admin':'Make supervisor'}</button>
+   {m.disabled?<button className="adm-btn approve" disabled={!!busy} onClick={()=>act({action:'enable'},`Switch ${m.email} back on? They can sign in again.`)}><Check size={16}/>{busy==='enable'?'Saving…':'Switch on'}</button>
+    :<button className="adm-btn reject" disabled={!!busy} onClick={()=>act({action:'disable'},`Switch off ${m.email}? They are signed out at once and can't sign in until switched on again. Their past activity stays.`)}><Ban size={16}/>{busy==='disable'?'Saving…':'Switch off'}</button>}</div>}
+  <h3><History size={15}/>Activity</h3>
+ </>;
+}
+
+function ActivityList({adminId,from,showNames,onAuthLost}:{adminId:number|null;from:number;showNames:boolean;onAuthLost:()=>void}){
+ const [rows,setRows]=useState<Activity[]|null>(null);const [error,setError]=useState('');const [hideSessions,setHideSessions]=useState(true);
+ useEffect(()=>{const qs=new URLSearchParams({limit:'500',...(adminId!=null?{admin:String(adminId)}:{}),...(from?{from:String(from)}:{})});
+  api<{activity:Activity[]}>(`/api/admin/activity?${qs}`).then(d=>setRows(d.activity)).catch(e=>{if(statusOf(e)===401)onAuthLost();else setError('Could not load activity.');});},[adminId,from,onAuthLost]);
+ const shown=(rows??[]).filter(r=>!hideSessions||r.area!=='session');
+ return <>
+  <label className="adm-check"><input type="checkbox" checked={!hideSessions} onChange={e=>setHideSessions(!e.target.checked)}/>Show sign-ins and sign-outs</label>
+  {error&&<p className="adm-error" role="alert">{error}</p>}
+  {!rows?<p className="adm-empty">Loading…</p>:!shown.length?<p className="adm-empty">No activity in this period.</p>:<ol className="adm-timeline">{shown.map(r=>{const d=describeActivity(r);return <li key={r.id}>
+   <div className="adm-timeline-head"><span className="badge">{AREA[r.area]??r.area}</span><strong>{showNames?`${r.adminName}: `:''}{d.text}</strong></div>
+   <small>{ms(r.createdAt)}</small>{d.note&&<p className="note">{d.note}</p>}</li>;})}</ol>}
+  {rows&&rows.length>=500&&<p className="adm-hint">Showing the latest 500 actions. Pick a shorter period to see everything in it.</p>}
+ </>;
+}
+
+function AddAdmin({onCreated,onAdded,onAuthLost,onBack}:{onCreated:()=>void;onAdded:(id:number)=>void;onAuthLost:()=>void;onBack:()=>void}){
+ const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [created,setCreated]=useState<{id:number;email:string;password:string}|null>(null);
+ return <section className="adm-card adm-detail" aria-label="Add admin"><BackToList onBack={onBack}/>
+  <div className="adm-detail-head"><div><h2>Add an admin</h2></div></div>
+  {created?<><p className="adm-ok" role="status">Account created for {created.email}.</p>
+   <p className="adm-temp" dir="ltr">Temporary password: <code>{created.password}</code></p>
+   <p className="adm-hint">Give it to them privately; it is shown only once. They sign in at /admin with their e-mail and this password, then must choose their own.</p>
+   <div className="adm-actions"><button className="adm-btn primary" onClick={()=>onAdded(created.id)}>Open their page</button><button className="adm-btn" onClick={()=>setCreated(null)}><UserPlus size={15}/>Add another</button></div></>
+  :<form className="adm-editor adm-add-admin" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('');
+    try{const r=await api<{id:number;password:string}>('/api/admin/team',{method:'POST',body:JSON.stringify({name:f.get('name'),email:f.get('email'),role:f.get('role')})});setCreated({id:r.id,email:String(f.get('email')),password:r.password});onCreated();}
+    catch(err){if(statusOf(err)===401){onAuthLost();return;}const c=codeOf(err);setError(c==='exists'?'An admin with this e-mail already exists.':c==='email'?'Enter a valid e-mail.':c==='name'?'Enter their name.':'Could not add the admin. Try again.');}
+    finally{setBusy(false);}}}>
+   <label>Name<input name="name" required minLength={2} maxLength={60} autoComplete="off"/></label>
+   <label>E-mail<input name="email" type="email" required autoComplete="off"/></label>
+   <label>Role<select name="role" defaultValue="admin"><option value="admin">Admin – all tabs except Team</option><option value="supervisor">Supervisor – everything, including Team</option></select></label>
+   <p className="adm-hint">A temporary password is created for them. Nothing is e-mailed.</p>
+   {error&&<p className="adm-error" role="alert">{error}</p>}
+   <div className="adm-actions"><button className="adm-btn primary" disabled={busy}><UserPlus size={15}/>{busy?'Adding…':'Add admin'}</button></div></form>}
+ </section>;
 }

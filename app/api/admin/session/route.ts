@@ -1,24 +1,43 @@
-import {clientIp} from '@/src/clientIp';
-import {adminConfigured,login,logoutCookie,session,tooManyAttempts} from '@/src/admin/auth';
+import {AdminAuthError,changeOwnPassword,databaseReady,endSession,login,logoutCookie,session,setupFirstSupervisor,setupKeyReady,setupNeeded} from '@/src/admin/auth';
+import {logActivity} from '@/src/admin/activity';
 
-// GET: who is logged in. POST {password,name}: log in. DELETE: log out.
+// GET: who is signed in, and whether the one-time supervisor setup is open.
+// POST {email,password}: sign in. POST {setup:true,key,name,email,password}: create the first supervisor (only while
+// no admin exists). PATCH {current,password}: change your own password. DELETE: sign out.
 const noStore={'cache-control':'no-store'};
+const crossSite=(request:Request)=>{const origin=request.headers.get('origin');return !!origin&&new URL(origin).host!==new URL(request.url).host;};
+const fail=(error:unknown)=>{
+ if(error instanceof AdminAuthError)return Response.json({error:error.message},{status:error.message==='locked'?429:error.message==='invalid'||error.message==='disabled'?401:400,headers:noStore});
+ console.error('admin session:',error instanceof Error?error.message:error);return Response.json({error:'server'},{status:502,headers:noStore});
+};
+
 export async function GET(request:Request){
- const user=await session(request);
- return Response.json({configured:adminConfigured(),user},{headers:noStore});
+ if(!databaseReady())return Response.json({configured:false,setup:false,user:null},{headers:noStore});
+ try{
+  const user=await session(request);
+  const setup=!user&&await setupNeeded();
+  return Response.json({configured:true,setup,setupKey:setupKeyReady(),user},{headers:noStore});
+ }catch(e){return fail(e);}
 }
 export async function POST(request:Request){
- const origin=request.headers.get('origin');
- if(origin&&new URL(origin).host!==new URL(request.url).host)return Response.json({error:'forbidden'},{status:403});
- const ip=clientIp(request);
- if(tooManyAttempts(ip))return Response.json({error:'locked'},{status:429,headers:noStore});
- const body=await request.json().catch(()=>({})) as {password?:unknown;name?:unknown};
- const name=typeof body.name==='string'?body.name.trim():'';
- if(name.length<2)return Response.json({error:'name'},{status:400,headers:noStore});
- const cookie=typeof body.password==='string'?await login(body.password,name,ip,new URL(request.url).protocol==='https:'):null;
- if(!cookie)return Response.json({error:'invalid'},{status:401,headers:noStore});
- return Response.json({user:{name}},{headers:{...noStore,'set-cookie':cookie}});
+ if(crossSite(request))return Response.json({error:'forbidden'},{status:403,headers:noStore});
+ const body=await request.json().catch(()=>({})) as Record<string,unknown>;
+ try{
+  const {user,cookie}=body.setup===true?await setupFirstSupervisor(body,request):await login(body,request);
+  await logActivity(user,'session',body.setup===true?'setup':'sign_in');
+  return Response.json({user},{headers:{...noStore,'set-cookie':cookie}});
+ }catch(e){return fail(e);}
 }
-export async function DELETE(){
+export async function PATCH(request:Request){
+ if(crossSite(request))return Response.json({error:'forbidden'},{status:403,headers:noStore});
+ try{
+  const user=await session(request);if(!user)return Response.json({error:'unauthorized'},{status:401,headers:noStore});
+  const cookie=await changeOwnPassword(user,await request.json().catch(()=>({})) as Record<string,unknown>,request);
+  await logActivity(user,'session','change_password');
+  return Response.json({ok:true},{headers:{...noStore,'set-cookie':cookie}});
+ }catch(e){return fail(e);}
+}
+export async function DELETE(request:Request){
+ try{const user=await session(request);if(user)await logActivity(user,'session','sign_out');await endSession(request);}catch{/* signing out always clears the cookie */}
  return Response.json({ok:true},{headers:{...noStore,'set-cookie':logoutCookie}});
 }

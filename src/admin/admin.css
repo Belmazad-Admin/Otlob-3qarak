@@ -156,3 +156,16 @@
  .adm-login-side{gap:16px;padding:28px 24px}
  .adm-login{padding:28px 24px}
 }
+
+/* Team tab and personal admin accounts (December 2026) */
+.badge.supervisor{background:var(--soft-orange);color:var(--orange)}
+.adm-user .badge{margin-inline-end:4px}
+.adm-periods{margin:18px 0 6px}
+.adm-check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:6px 0 10px;cursor:pointer}
+.adm-check input{width:auto}
+.adm-add-admin{max-width:420px}
+.adm-password{max-width:440px;padding:28px}
+.adm-tabs button,.adm-user,.adm-user .adm-link{white-space:nowrap}
+.adm-top{gap:20px}
+@media(max-width:1280px){.adm-tabs button{padding-inline:9px}.adm-user .badge{display:none}}
+@media(max-width:1100px){.adm-top{flex-wrap:wrap;row-gap:0}.adm-tabs{order:3;width:100%}}

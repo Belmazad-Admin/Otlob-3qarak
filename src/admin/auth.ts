@@ -1,52 +1,123 @@
-// Server-only: team login for /admin. One shared password (ADMIN_PASSWORD) for now; each session also
-// carries the reviewer's name so approvals are attributed. Sessions are HMAC-signed, HttpOnly cookies.
+// Server-only: team login for /admin with personal accounts (Postgres `admins`, db/schema.ts).
+// Each admin signs in with their own e-mail and password; role "supervisor" also gets the Team tab.
+// The very first supervisor is created once with the ADMIN_PASSWORD setup key; after that the key does nothing.
+// Sessions are random tokens in an HttpOnly cookie, stored hashed, so signing out or disabling an admin works at once.
 // Production plan: put an access layer with 2FA in front of /admin as well (see HANDOFF.md).
+import {count,eq,lt} from 'drizzle-orm';
+import {getDb} from '@/db';
+import {admins,adminSessions,loginAttempts,type Admin} from '@/db/schema';
 import {env} from '@/src/env';
+import {b64,hashPassword,verifyPassword,DUMMY_HASH} from '@/src/auth/password';
+import {clientIp} from '@/src/clientIp';
 
-const COOKIE='bm_admin',SESSION_MS=12*60*60_000;
-const enc=new TextEncoder();
-const b64=(buf:ArrayBuffer|Uint8Array)=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const COOKIE='bm_admin',SESSION_MS=12*60*60_000,LOCK_MS=15*60_000;
+const sha256=async(s:string)=>b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
+const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 
-async function key(){
- const secret=env.ADMIN_SESSION_SECRET||`${env.ADMIN_PASSWORD}:${env.HUBSPOT_ACCESS_TOKEN}`; // rotating either logs everyone out
- return crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',enc.encode(secret)),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+// What the admin page may know about the signed-in admin (never the hash).
+export type AdminUser={id:number;name:string;email:string;role:'admin'|'supervisor';mustChangePassword:boolean};
+const publicAdmin=(a:Admin):AdminUser=>({id:a.id,name:a.name,email:a.email,role:a.role,mustChangePassword:a.mustChangePassword});
+
+export class AdminAuthError extends Error{} // invalid | locked | disabled | setup-closed | email | password | name | exists
+
+export const databaseReady=()=>!!env.DATABASE_URL;
+export const setupKeyReady=()=>!!env.ADMIN_PASSWORD&&env.ADMIN_PASSWORD.length>=12;
+export async function setupNeeded(){return (await getDb().select({n:count()}).from(admins).then(r=>r[0]?.n??0))===0;}
+
+export function validEmail(v:unknown){const email=text(v,200).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))throw new AdminAuthError('email');return email;}
+export function validPassword(v:unknown){const p=typeof v==='string'?v:'';if(p.length<10||p.length>200)throw new AdminAuthError('password');return p;}
+export function validName(v:unknown){const n=text(v,60);if(n.length<2)throw new AdminAuthError('name');return n;}
+
+// ---- brute-force brake (shared Postgres counters): 5 failures per e-mail, 20 per IP, for 15 minutes ----
+const limit=(key:string)=>key.startsWith('adm-ip:')?20:5;
+async function locked(keys:string[]){
+ const db=getDb(),now=Date.now();
+ for(const key of keys){const a=await db.select().from(loginAttempts).where(eq(loginAttempts.key,key)).then(r=>r[0]);if(a&&a.count>=limit(key)&&now-a.windowStart<LOCK_MS)return true;}
+ return false;
 }
-async function sign(payload:string){return b64(await crypto.subtle.sign('HMAC',await key(),enc.encode(payload)));}
-async function equal(a:string,b:string){ // constant-time comparison via HMAC of both values
- const k=await key();const [x,y]=await Promise.all([crypto.subtle.sign('HMAC',k,enc.encode(a)),crypto.subtle.sign('HMAC',k,enc.encode(b))]);
- const u=new Uint8Array(x),v=new Uint8Array(y);let diff=0;for(let i=0;i<u.length;i++)diff|=u[i]^v[i];return diff===0;
+async function noteFailure(keys:string[]){
+ const db=getDb(),now=Date.now();
+ for(const key of keys){
+  const a=await db.select().from(loginAttempts).where(eq(loginAttempts.key,key)).then(r=>r[0]);
+  if(!a)await db.insert(loginAttempts).values({key,count:1,windowStart:now});
+  else await db.update(loginAttempts).set(now-a.windowStart>LOCK_MS?{count:1,windowStart:now}:{count:a.count+1}).where(eq(loginAttempts.key,key));
+ }
 }
 
-export const adminConfigured=()=>!!env.ADMIN_PASSWORD&&env.ADMIN_PASSWORD.length>=12;
-
-const attempts=new Map<string,{count:number;since:number}>(); // simple brute-force brake per client IP
-export function tooManyAttempts(ip:string){const a=attempts.get(ip);return !!a&&a.count>=5&&Date.now()-a.since<15*60_000;}
-function noteFailure(ip:string){const a=attempts.get(ip);if(!a||Date.now()-a.since>15*60_000)attempts.set(ip,{count:1,since:Date.now()});else a.count++;}
-
-export async function login(password:string,name:string,ip:string,secure:boolean){
- if(!adminConfigured()||!(await equal(password,env.ADMIN_PASSWORD!))){noteFailure(ip);return null;}
- attempts.delete(ip);
- const payload=b64(enc.encode(JSON.stringify({name:name.trim().slice(0,60),exp:Date.now()+SESSION_MS})));
- return `${COOKIE}=${payload}.${await sign(payload)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS/1000}${secure?'; Secure':''}`;
-}
+// ---- sessions ----
+const cookieFor=(token:string,request:Request)=>`${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS/1000}${new URL(request.url).protocol==='https:'?'; Secure':''}`;
 export const logoutCookie=`${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
+const tokenOf=(request:Request)=>request.headers.get('cookie')?.split(/;\s*/).find(c=>c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length+1)||'';
 
-export async function session(request:Request):Promise<{name:string}|null>{
- if(!adminConfigured())return null;
- const raw=request.headers.get('cookie')?.split(/;\s*/).find(c=>c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length+1);
- const [payload,sig]=raw?.split('.')??[];
- if(!payload||!sig||!(await equal(sig,await sign(payload))))return null;
- try{const data=JSON.parse(atob(payload.replace(/-/g,'+').replace(/_/g,'/'))) as {name:string;exp:number};return data.exp>Date.now()?{name:data.name||'Team'}:null;}
- catch{return null;}
+async function startSession(adminId:number,request:Request){
+ const token=b64(crypto.getRandomValues(new Uint8Array(32))),now=Date.now(),db=getDb();
+ await db.insert(adminSessions).values({tokenHash:await sha256(token),adminId,expiresAt:now+SESSION_MS,createdAt:now});
+ await db.update(admins).set({lastLoginAt:now}).where(eq(admins.id,adminId));
+ await db.delete(adminSessions).where(lt(adminSessions.expiresAt,now)); // housekeeping
+ return cookieFor(token,request);
+}
+export async function endSession(request:Request){const token=tokenOf(request);if(token)await getDb().delete(adminSessions).where(eq(adminSessions.tokenHash,await sha256(token)));}
+export async function endAllSessions(adminId:number){await getDb().delete(adminSessions).where(eq(adminSessions.adminId,adminId));}
+
+export async function session(request:Request):Promise<AdminUser|null>{
+ if(!databaseReady())return null;
+ const token=tokenOf(request);if(!token)return null;
+ const row=await getDb().select({admin:admins,expiresAt:adminSessions.expiresAt}).from(adminSessions).innerJoin(admins,eq(admins.id,adminSessions.adminId)).where(eq(adminSessions.tokenHash,await sha256(token))).then(r=>r[0]);
+ if(!row||row.expiresAt<Date.now()||row.admin.disabled)return null;
+ return publicAdmin(row.admin);
 }
 
-// Wraps an admin API handler: 401 without a valid session; cross-site POSTs rejected.
-export function adminRoute<A extends unknown[]>(handler:(request:Request,user:{name:string},...rest:A)=>Promise<Response>){
+export async function login(input:Record<string,unknown>,request:Request){
+ const email=text(input.email,200).toLowerCase(),password=typeof input.password==='string'?input.password:'';
+ const keys=[`adm-ip:${clientIp(request)}`,`adm-email:${email}`];
+ if(await locked(keys))throw new AdminAuthError('locked');
+ const admin=await getDb().select().from(admins).where(eq(admins.email,email)).then(r=>r[0]);
+ const ok=await verifyPassword(password,admin?.passwordHash??DUMMY_HASH);
+ if(!admin||!ok){await noteFailure(keys);throw new AdminAuthError('invalid');}
+ if(admin.disabled)throw new AdminAuthError('disabled');
+ await getDb().delete(loginAttempts).where(eq(loginAttempts.key,keys[1]));
+ return {user:publicAdmin(admin),cookie:await startSession(admin.id,request)};
+}
+
+// One-time: create the first supervisor with the ADMIN_PASSWORD setup key. Closed as soon as any admin exists.
+export async function setupFirstSupervisor(input:Record<string,unknown>,request:Request){
+ const keys=[`adm-ip:${clientIp(request)}`];
+ if(await locked(keys))throw new AdminAuthError('locked');
+ if(!setupKeyReady()||!(await setupNeeded()))throw new AdminAuthError('setup-closed');
+ const key=typeof input.key==='string'?input.key:'';
+ // Compare hashes so the check takes the same time whatever was typed.
+ if(await sha256(key)!==await sha256(env.ADMIN_PASSWORD!)){await noteFailure(keys);throw new AdminAuthError('invalid');}
+ const name=validName(input.name),email=validEmail(input.email),password=validPassword(input.password);
+ const admin=await getDb().insert(admins).values({email,name,passwordHash:await hashPassword(password),role:'supervisor',createdBy:'setup',createdAt:Date.now()}).returning().then(r=>r[0]);
+ return {user:publicAdmin(admin),cookie:await startSession(admin.id,request)};
+}
+
+export async function changeOwnPassword(user:AdminUser,input:Record<string,unknown>,request:Request){
+ const admin=await getDb().select().from(admins).where(eq(admins.id,user.id)).then(r=>r[0]);
+ if(!admin||!(await verifyPassword(typeof input.current==='string'?input.current:'',admin.passwordHash)))throw new AdminAuthError('invalid');
+ const password=validPassword(input.password);
+ if(password===input.current)throw new AdminAuthError('same');
+ await getDb().update(admins).set({passwordHash:await hashPassword(password),mustChangePassword:false}).where(eq(admins.id,admin.id));
+ await endAllSessions(admin.id); // signs out other devices
+ return startSession(admin.id,request);
+}
+
+// Wraps an admin API handler: 401 without a valid session; cross-site writes rejected; an admin still on a temporary
+// password must change it first; `supervisor` limits the route to supervisors.
+export function adminRoute<A extends unknown[]>(handler:(request:Request,user:AdminUser,...rest:A)=>Promise<Response>,opts:{supervisor?:boolean}={}){
  return async(request:Request,...rest:A)=>{
-  if(request.method!=='GET'){const origin=request.headers.get('origin');if(origin&&new URL(origin).host!==new URL(request.url).host)return Response.json({error:'forbidden'},{status:403});}
-  const user=await session(request);
-  if(!user)return Response.json({error:'unauthorized'},{status:401,headers:{'cache-control':'no-store'}});
-  try{const res=await handler(request,user,...rest);res.headers.set('cache-control','no-store');return res;}
-  catch(error){console.error('admin:',error instanceof Error?error.message:error);return Response.json({error:'server'},{status:502,headers:{'cache-control':'no-store'}});}
+  const noStore={'cache-control':'no-store'};
+  if(request.method!=='GET'){const origin=request.headers.get('origin');if(origin&&new URL(origin).host!==new URL(request.url).host)return Response.json({error:'forbidden'},{status:403,headers:noStore});}
+  try{
+   const user=await session(request);
+   if(!user)return Response.json({error:'unauthorized'},{status:401,headers:noStore});
+   if(user.mustChangePassword)return Response.json({error:'change-password'},{status:403,headers:noStore});
+   if(opts.supervisor&&user.role!=='supervisor')return Response.json({error:'supervisor-only'},{status:403,headers:noStore});
+   const res=await handler(request,user,...rest);res.headers.set('cache-control','no-store');return res;
+  }
+  catch(error){
+   if(error instanceof AdminAuthError)return Response.json({error:error.message},{status:400,headers:noStore});
+   console.error('admin:',error instanceof Error?error.message:error);return Response.json({error:'server'},{status:502,headers:noStore});
+  }
  };
 }

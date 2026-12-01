@@ -79,4 +79,5 @@ export async function actOnBuyer(contactId:string,input:BuyerAction,reviewer:str
    `<p><strong>The team asked for changes before publishing buyer request ${d.id} on belmazad.com.</strong> Call the buyer to update the request.</p><p>Requested changes: ${comment.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]!)}</p><p>Requested by ${reviewer.replace(/[&<>"]/g,'')}.</p>`,[contactId]);
  }
  invalidateWishlist();
+ return entry.demand.id; // BM reference, for the activity log
 }
