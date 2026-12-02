@@ -52,9 +52,9 @@ export default function AccountApp(){
    </section>
    <section className="account-card" aria-labelledby="my-offers"><h2 id="my-offers"><Handshake size={18}/>{t.myOffers}</h2>
     {!data?<p role="status">{t.feedLoading}</p>:!offers.length?<p className="account-empty">{t.noOffers}</p>:
-    <ul className="account-items">{offers.map(i=>{const s=i.summary as {requestId?:string;type?:string;location?:string;size?:number;price?:number};
+    <ul className="account-items">{offers.map(i=>{const s=i.summary as {requestId?:string;type?:string;location?:string;size?:number;sizeMax?:number;price?:number};
      return <li key={i.id}><PropertyIcon type={s.type??'other'} size={36}/><div><strong>{i.kind==='offer'?<>{t.offerOn} <bdi>{s.requestId}</bdi></>:<>{t.keepTitle} <span>{l(s.type??'other')} · {l(s.location??'')}</span></>}</strong>
-      <small>{s.size?`${num(s.size)} ${t.sqm}`:''}{s.price?` · ${million(s.price)}`:''}</small><small>{t.sentOn} {date(i.createdAt)}</small></div><span className={`account-status s-${i.status}`}>{statusText(i)}</span></li>;})}</ul>}
+      <small>{s.size?`${num(s.size)}${s.sizeMax?`–${num(s.sizeMax)}`:''} ${t.sqm}`:''}{s.price?` · ${million(s.price)}`:''}</small><small>{t.sentOn} {date(i.createdAt)}</small></div><span className={`account-status s-${i.status}`}>{statusText(i)}</span></li>;})}</ul>}
    </section>
    <Profile key={JSON.stringify(me)} me={me} lang={lang} onSaved={u=>account.setUser(u)}/>
    <Password lang={lang}/>

@@ -18,7 +18,7 @@ const TASK_TO_CONTACT=204,TASK_TO_DEAL=216; // HubSpot-defined association type 
 export type Broker={broker:boolean;company:string};
 // name/phone/broker/company come from the signed-in website account (the routes merge them in); email is the account's.
 export type SellerResponse={requestId:string;name:string;phone:string;email?:string;account?:boolean;size:number;price:number;details:string}&Broker;
-export type SellerSearch={name:string;phone:string;email?:string;account?:boolean;type:string;location:string;size:number;price:number;bedrooms:number;bathrooms:number;features:string[];details:string}&Broker;
+export type SellerSearch={name:string;phone:string;email?:string;account?:boolean;type:string;location:string;size:number;sizeMax:number;price:number;bedrooms:number;bathrooms:number;features:string[];details:string}&Broker;
 // contactId/dealId (when created) let the website account record what it sent.
 export type SellerResult={status:'created'|'duplicate';tasks:number;failedOwners:string[];contactId?:string;dealId?:string};
 export class InputError extends Error{}
@@ -57,7 +57,7 @@ export function validate(input:Partial<Record<keyof SellerResponse,unknown>>):Se
 }
 
 export function validateSearch(input:Partial<Record<keyof SellerSearch,unknown>>):SellerSearch{
- const r={name:text(input.name,100),phone:text(input.phone,25),type:text(input.type,30),location:text(input.location,30),size:Number(input.size),price:Number(input.price),
+ const r={name:text(input.name,100),phone:text(input.phone,25),type:text(input.type,30),location:text(input.location,30),size:Number(input.size),sizeMax:Number(input.sizeMax)>Number(input.size)&&Number(input.sizeMax)<1e8?Math.round(Number(input.sizeMax)):0,price:Number(input.price),
   bedrooms:Math.max(0,Math.min(50,Number(input.bedrooms)||0)),bathrooms:Math.max(0,Math.min(50,Number(input.bathrooms)||0)),
   features:Array.isArray(input.features)?input.features.filter((f):f is string=>typeof f==='string'&&featureKeys.includes(f)).slice(0,20):[],details:text(input.details,1500),...brokerFields(input)};
  contactFields(r.name,r.phone);propertyFields(r.size,r.price);
@@ -188,16 +188,18 @@ export async function submitSellerSearch(input:SellerSearch):Promise<SellerResul
  const mobile=egyptianMobile(input.phone)!,key=await dedupeKey('SK',mobile,input.type,input.location);
  const type=label(input.type,'en'),where=label(input.location,'en');
  const featureText=input.features.map(f=>label(f,'en')).join(', ');
+ // A size range ("6,000–10,000 m²") is shown as typed; the deal's single area number is its middle, for the matcher.
+ const areaText=input.sizeMax?`${input.size.toLocaleString('en-US')}–${sqm(input.sizeMax)}`:sqm(input.size),area=input.sizeMax?Math.round((input.size+input.sizeMax)/2):input.size;
  const who={name:input.name,mobile,email:input.email,account:input.account??!!input.email,broker:input.broker,company:input.company};
  return createCallTasks(key,who,async seller=>{
-  const offerDeal=await createOfferDeal({kind:'keep_looking',key,sellerId:seller.id,sellerName:input.name,brokerCompany:input.company,property:`${type} · ${where}`,area:input.size,price:input.price,
-   details:[input.details,featureText&&`Features: ${featureText}`,input.bedrooms||input.bathrooms?`Bedrooms / bathrooms: ${input.bedrooms} / ${input.bathrooms}`:''].filter(Boolean).join('\n')});
+  const offerDeal=await createOfferDeal({kind:'keep_looking',key,sellerId:seller.id,sellerName:input.name,brokerCompany:input.company,property:`${type} · ${where}`,area,price:input.price,
+   details:[input.details,input.sizeMax?`Area range: ${areaText}`:'',featureText&&`Features: ${featureText}`,input.bedrooms||input.bathrooms?`Bedrooms / bathrooms: ${input.bedrooms} / ${input.bathrooms}`:''].filter(Boolean).join('\n')});
   return {
-  subject:`${taskTag(who)} Call ${who.broker?'broker':'seller'} – let us keep looking [${key}] – ${type} · ${where} · ${sqm(input.size)} · ${egp(input.price)}`,
+  subject:`${taskTag(who)} Call ${who.broker?'broker':'seller'} – let us keep looking [${key}] – ${type} · ${where} · ${areaText} · ${egp(input.price)}`,
   body:[
    `<p><strong>A seller found no matching buyer request today and asked belmazad to keep looking.</strong> Call the seller, then match the property with new buyer requests as they arrive.</p>`,
    sellerBlock(who,seller),
-   `<p><strong>Seller's property</strong><br>Type: ${esc(type)}<br>Location: ${esc(where)}<br>Area: ${sqm(input.size)}<br>Asking price: ${egp(input.price)}${input.bedrooms||input.bathrooms?`<br>Bedrooms / bathrooms: ${input.bedrooms} / ${input.bathrooms}`:''}<br>Features: ${esc(input.features.map(f=>label(f,'en')).join(', ')||'—')}${input.details?`<br>Details: ${lines(input.details)}`:''}</p>`].join(''),
+   `<p><strong>Seller's property</strong><br>Type: ${esc(type)}<br>Location: ${esc(where)}<br>Area: ${areaText}<br>Asking price: ${egp(input.price)}${input.bedrooms||input.bathrooms?`<br>Bedrooms / bathrooms: ${input.bedrooms} / ${input.bathrooms}`:''}<br>Features: ${esc(input.features.map(f=>label(f,'en')).join(', ')||'—')}${input.details?`<br>Details: ${lines(input.details)}`:''}</p>`].join(''),
   associations:[contactAssoc(seller.id),...offerDeal],dealId:offerDeal[0]?.to.id};
  });
 }

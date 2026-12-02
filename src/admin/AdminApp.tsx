@@ -335,7 +335,7 @@ function AccountDetail({a,onChanged,onAuthLost,onBack}:{a:Account;onChanged:()=>
   const area=(n?:number)=>n?`${n.toLocaleString('en-US')} m²`:'',price=(n?:number)=>n?`${n.toLocaleString('en-US')} EGP`:'';
   if(i.kind==='buyer_request')return {title:`${en(s.type??'other')} · ${(s.locations??[]).map(en).join(', ')}`,facts:[s.sizeMin?`${s.sizeMin.toLocaleString('en-US')}–${area(s.sizeMax)}`:'',s.budgetMax?`${egp(s.budgetMin??0)} – ${egp(s.budgetMax)}`:''],note:s.notes};
   if(i.kind==='offer')return {title:`Offer on ${s.requestId??i.ref}`,facts:[area(s.size),price(s.price)],note:s.details};
-  return {title:`Keep looking · ${en(s.type??'other')} · ${en(s.location??'')}`,facts:[area(s.size),price(s.price)],note:s.details};};
+  return {title:`Keep looking · ${en(s.type??'other')} · ${en(s.location??'')}`,facts:[s.sizeMax&&s.size?`${s.size.toLocaleString('en-US')}–${area(s.sizeMax)}`:area(s.size),price(s.price)],note:s.details};};
  return <section className="adm-card adm-detail" aria-label={`Account ${a.email||a.phone}`}>
   <BackToList onBack={onBack}/>
   <div className="adm-detail-head"><div><h2>{a.name}</h2>{a.disabled&&<span className="badge rejected">Disabled</span>}{a.broker&&<> <BrokerBadge company={a.company}/></>}</div>

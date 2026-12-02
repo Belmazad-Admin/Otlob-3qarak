@@ -21,7 +21,7 @@ export type ChatTurn={role:'user'|'assistant';text:string};
 export type AssistantFields={type:string|null;locations:string[];budgetMin:number|null;budgetMax:number|null;sizeMin:number|null;sizeMax:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
 export type AssistantReply={reply:string;fields:AssistantFields;ready:boolean};
 export type ChatMode='buyer'|'seller';
-export type SellerFields={type:string|null;location:string|null;size:number|null;price:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
+export type SellerFields={type:string|null;location:string|null;size:number|null;sizeMax:number|null;price:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
 export type SellerReply={reply:string;fields:SellerFields;ready:boolean};
 
 const options=(keys:string[])=>keys.map(k=>`${k} = ${label(k,'ar')} / ${label(k,'en')}`).join('\n');
@@ -74,7 +74,7 @@ Rules:
 - Selling only. If they want to buy or rent, say kindly that this form is for sellers (buyers can use the "بتشتري / Buying" tab), and continue only with a sale.
 - Never ask for or repeat a name, phone number, e-mail or address; their account already has their contact details. If they share contact details, do not put them anywhere.
 - Use only these values. If the seller names an area that is not in the list, choose the closest listed area only if it is clearly the same place; otherwise leave location null and mention the place in notes.
-- Money is in Egyptian pounds as whole numbers: "8 مليون" = 8000000, "مليون ونص" = 1500000, "500 ألف" = 500000. The asking price is ONE number: if they give a range, use the middle. Size is ONE number in m² (a range: use the middle); one feddan = 4200 m².
+- Money is in Egyptian pounds as whole numbers: "8 مليون" = 8000000, "مليون ونص" = 1500000, "500 ألف" = 500000. The asking price is ONE number: if they give a range, use the middle. Size is in m²: one size goes in size with sizeMax null; a range ("6000 to 10000", "من 6 لـ 10 آلاف متر") goes in size (the smallest) and sizeMax (the largest), never the middle. One feddan = 4200 m².
 - Return the COMPLETE form as you now understand it from the whole conversation (not only the latest message). Keep earlier answers unless the seller changes them. Use null or [] for anything unknown.
 - notes: one short sentence in the seller's language with details that do not fit the other fields (view, floor, finishing, legal status). No contact details. null if none.
 
@@ -90,10 +90,10 @@ ${options(features)}`;
 const SELLER_SCHEMA={type:'object',additionalProperties:false,required:['reply','fields','ready'],properties:{
  reply:{type:'string',description:'Your short message to the seller.'},
  ready:{type:'boolean',description:'True when type, area and size are known (the price is optional).'},
- fields:{type:'object',additionalProperties:false,required:['type','location','size','price','bedrooms','bathrooms','features','notes'],properties:{
+ fields:{type:'object',additionalProperties:false,required:['type','location','size','sizeMax','price','bedrooms','bathrooms','features','notes'],properties:{
   type:nullable({type:'string',enum:propertyTypes}),
   location:nullable({type:'string',enum:areas}),
-  size:nullable({type:'integer'}),price:nullable({type:'integer'}),
+  size:nullable({type:'integer'}),sizeMax:nullable({type:'integer',description:'Largest size when the seller gives a range; otherwise null.'}),price:nullable({type:'integer'}),
   bedrooms:nullable({type:'integer'}),bathrooms:nullable({type:'integer'}),
   features:{type:'array',items:{type:'string',enum:features}},
   notes:nullable({type:'string'})}}}};
@@ -133,13 +133,15 @@ function clean(out:AssistantReply):AssistantReply{
   features:[...new Set((f.features??[]).filter(x=>features.includes(x)))].slice(0,20),
   notes:text(f.notes,700)||null}};
 }
+// A seller's size range, smallest first; a "range" with one end or equal ends is a single size.
+const sizeRange=(a:number|null,b:number|null)=>{const lo=a&&b?Math.min(a,b):a??b,hi=a&&b?Math.max(a,b):null;return {size:lo,sizeMax:hi&&hi!==lo?hi:null};};
 function cleanSeller(out:SellerReply):SellerReply{
  const f=out.fields??{} as SellerFields;
  const type=typeof f.type==='string'&&propertyTypes.includes(f.type)?f.type:null;
  const rooms=type&&!residential.includes(type);
  return {reply:text(out.reply,800),ready:out.ready===true,fields:{type,
   location:typeof f.location==='string'&&areas.includes(f.location)?f.location:null,
-  size:int(f.size,5e7),price:int(f.price,5e9),
+  ...sizeRange(int(f.size,5e7),int(f.sizeMax,5e7)),price:int(f.price,5e9),
   bedrooms:rooms?null:int(f.bedrooms,31),bathrooms:rooms?null:int(f.bathrooms,31),
   features:[...new Set((f.features??[]).filter(x=>features.includes(x)))].slice(0,20),
   notes:text(f.notes,700)||null}};
