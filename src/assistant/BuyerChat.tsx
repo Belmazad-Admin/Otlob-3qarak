@@ -33,7 +33,7 @@ export function useBuyerChat(lang:Lang,mode:ChatMode,onFields:(fields:ChatFields
   ?[f.type&&label(f.type,lang),f.location&&label(f.location,lang),f.size?`${num(f.size)} ${t.sqm}`:'',f.price?`${num(f.price/1e6)} ${t.million}`:'',
     f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))]
   :[f.type&&label(f.type,lang),f.locations.map(k=>label(k,lang)).join(lang==='ar'?'، ':', '),
-    f.noBudget?t.openBudget:f.budgetMax?`${f.budgetMin?`${num(f.budgetMin/1e6)}–`:''}${num(f.budgetMax/1e6)} ${t.million}`:'',f.sizeMin?`${num(f.sizeMin)}${f.sizeMax&&f.sizeMax!==f.sizeMin?`–${num(f.sizeMax)}`:''} ${t.sqm}`:'',
+    f.noBudget?`${t.budget}: ${t.openBudget}`:f.budgetMax?`${f.budgetMin&&f.budgetMin!==f.budgetMax?`${num(f.budgetMin/1e6)}–`:''}${num(f.budgetMax/1e6)} ${t.million}`:'',f.noSize?t.anySize:f.sizeMin?`${num(f.sizeMin)}${f.sizeMax&&f.sizeMax!==f.sizeMin?`–${num(f.sizeMax)}`:''} ${t.sqm}`:'',
     f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))]).filter(Boolean).join(' · ');
 
  async function send(text:string){

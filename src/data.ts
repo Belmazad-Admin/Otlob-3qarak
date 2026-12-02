@@ -10,8 +10,8 @@ export const TYPE_GROUPS=[['groupHome',['apartment','villa','chalet']],['groupBu
 export type TypeGroup=typeof TYPE_GROUPS[number][0];
 // Category of a property type (groupHome, groupBusiness or groupLand).
 export const catOf=(type:string):TypeGroup=>TYPE_GROUPS.find(([,types])=>(types as readonly string[]).includes(type))?.[0]??'groupLand';
-export interface PropertyRequest { intent:'buy'; type:string; locations:string[]; budgetMin:number; budgetMax:number; sizeMin:number; sizeMax:number; bedrooms:number; bathrooms:number; floor:string; features:string[]; notes:string; name:string; phone:string; consent:boolean; broker:boolean; company:string; noBudget?:boolean; }
-export const initialRequest:PropertyRequest={intent:'buy',type:'',locations:[],budgetMin:5000000,budgetMax:15000000,sizeMin:150,sizeMax:250,bedrooms:0,bathrooms:0,floor:'',features:[],notes:'',name:'',phone:'',consent:false,broker:false,company:'',noBudget:false};
+export interface PropertyRequest { intent:'buy'; type:string; locations:string[]; budgetMin:number; budgetMax:number; sizeMin:number; sizeMax:number; bedrooms:number; bathrooms:number; floor:string; features:string[]; notes:string; name:string; phone:string; consent:boolean; broker:boolean; company:string; noBudget?:boolean; noSize?:boolean; }
+export const initialRequest:PropertyRequest={intent:'buy',type:'',locations:[],budgetMin:5000000,budgetMax:15000000,sizeMin:150,sizeMax:250,bedrooms:0,bathrooms:0,floor:'',features:[],notes:'',name:'',phone:'',consent:false,broker:false,company:'',noBudget:false,noSize:false};
 export const validation={phone:/^(?:\+?20|0)?1[0125]\d{8}$/,maxBudget:200000000,minName:2};
 // Returns the key of the first problem on a wizard step (a message in src/content.ts), or null. The same check runs
 // on the server before a request is sent to HubSpot. WIZARD_FIELD maps each key to the input the wizard highlights.
@@ -21,7 +21,8 @@ export function validateStep(s:number,r:PropertyRequest,guest=false):string|null
  if(s===2&&!r.locations.length)return 'locationError';
  // noBudget: the buyer has no fixed budget (shown as "Open budget"); budgetMin/budgetMax are then 0.
  if(s===3&&!r.noBudget){if(!(r.budgetMin>0))return 'budgetMinError';if(!(r.budgetMax>=r.budgetMin))return 'budgetError';}
- if(s===4){if(!(r.sizeMin>0)||!Number.isFinite(r.sizeMin))return 'sizeMinError';if(!Number.isFinite(r.sizeMax)||!(r.sizeMax>=r.sizeMin))return 'sizeMaxError';
+ // noSize: any size is fine (shown as "Not specified"); sizeMin/sizeMax are then 0.
+ if(s===4){if(!r.noSize){if(!(r.sizeMin>0)||!Number.isFinite(r.sizeMin))return 'sizeMinError';if(!Number.isFinite(r.sizeMax)||!(r.sizeMax>=r.sizeMin))return 'sizeMaxError';}
   if(!count(r.bedrooms))return 'bedroomsError';if(!count(r.bathrooms))return 'bathroomsError';}
  // Guests (not signed in) type their name and mobile on the contact step; signed-in buyers send their account's.
  if(s===6&&guest){if(r.name.trim().length<validation.minName)return 'nameError';if(!validation.phone.test(r.phone.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[s-]/g,'')))return 'mobileError';if(r.broker&&r.company.trim().length<2)return 'companyError';}

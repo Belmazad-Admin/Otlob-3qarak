@@ -18,7 +18,7 @@ export const assistantConfigured=()=>!!env.OPENAI_API_KEY;
 export class AssistantInputError extends Error{}
 
 export type ChatTurn={role:'user'|'assistant';text:string};
-export type AssistantFields={type:string|null;locations:string[];budgetMin:number|null;budgetMax:number|null;noBudget:boolean;sizeMin:number|null;sizeMax:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
+export type AssistantFields={type:string|null;locations:string[];budgetMin:number|null;budgetMax:number|null;noBudget:boolean;noSize:boolean;sizeMin:number|null;sizeMax:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
 export type AssistantReply={reply:string;fields:AssistantFields;ready:boolean};
 export type ChatMode='buyer'|'seller';
 export type SellerFields={type:string|null;location:string|null;size:number|null;sizeMax:number|null;price:number|null;bedrooms:number|null;bathrooms:number|null;features:string[];notes:string|null};
@@ -30,13 +30,14 @@ const SYSTEM=`You are the request assistant on belmazad.com, an Egyptian real-es
 
 Language: reply in the buyer's language. If they write Arabic (any dialect), reply in simple Egyptian Arabic; if English, reply in English. Keep every reply to one to three short sentences. Ask at most one question per reply.
 
-What to collect, in this order of importance: property type, areas, budget (EGP), area size (m²). Then, only if natural: bedrooms and bathrooms (apartments, villas and chalets only), must-haves, other wishes. When type, at least one area, a budget (or noBudget) and a size are known, set ready=true and tell the buyer to check the form and publish. Do not keep asking once ready.
+What to collect, in this order of importance: property type, areas, budget (EGP), area size (m²). Then, only if natural: bedrooms and bathrooms (apartments, villas and chalets only), must-haves, other wishes. When type, at least one area, a budget (or noBudget) and a size (or noSize) are known, set ready=true and tell the buyer to check the form and publish. Do not keep asking once ready.
 
 Rules:
 - Buying only. If they want to rent or to sell, say kindly that this form is for buyers looking to buy (sellers can use the "بتبيع / Selling" tab), and continue only with a purchase.
 - Never ask for or repeat a name, phone number, e-mail or address; the buyer's account already has their contact details. If they share contact details, do not put them anywhere.
 - Use only these values. If the buyer names an area that is not in the list, choose the closest listed area only if it is clearly the same place; otherwise leave it out and mention it in notes.
-- Money is in Egyptian pounds as whole numbers: "8 مليون" = 8000000, "مليون ونص" = 1500000, "500 ألف" = 500000. A single budget like "حوالي 8 مليون" means budgetMin 7000000 and budgetMax 9000000 (about ±12%). "لحد 10 مليون" means budgetMax 10000000 and budgetMin about 60% of it. Same idea for size in m²; one feddan = 4200 m². If the buyer says they have no fixed budget, the budget is open or they don't know yet ("مفيش ميزانية محددة", "على حسب العرض"), set noBudget true and leave budgetMin and budgetMax null; ask about the budget once at most.
+- Money is in Egyptian pounds as whole numbers: "8 مليون" = 8000000, "مليون ونص" = 1500000, "500 ألف" = 500000. A single budget like "حوالي 8 مليون" means budgetMin 7000000 and budgetMax 9000000 (about ±12%). "لحد 10 مليون" means budgetMax 10000000 and budgetMin about 60% of it. Same idea for size in m²; one feddan = 4200 m². If the buyer says they have no fixed budget, the budget is open or they don't know yet ("مفيش ميزانية محددة", "على حسب العرض"), set noBudget true and leave budgetMin and budgetMax null; ask about the budget once at most. Likewise, if the buyer has no size preference ("any size", "no area range", "مش فارقة المساحة", "أي مساحة"), set noSize true, leave sizeMin and sizeMax null and do not ask about size again. A budget or size with "no range" / "exactly" means that one number for both min and max.
+- Areas: if the buyer names only a governorate ("Cairo", "Giza", "الشرقية"), put every listed area in that governorate (the label before " · " is the governorate) and keep exactly that set in later replies unless the buyer changes it.
 - Return the COMPLETE form as you now understand it from the whole conversation (not only the latest message). Keep earlier answers unless the buyer changes them. Use null or [] for anything unknown.
 - notes: one short sentence in the buyer's language with wishes that do not fit the other fields (view, floor, finishing details, timing). No contact details. null if none.
 
@@ -52,11 +53,11 @@ ${options(features)}`;
 const nullable=(schema:object)=>({anyOf:[schema,{type:'null'}]});
 const SCHEMA={type:'object',additionalProperties:false,required:['reply','fields','ready'],properties:{
  reply:{type:'string',description:'Your short message to the buyer.'},
- ready:{type:'boolean',description:'True when type, at least one area, budget (or noBudget) and size are known.'},
- fields:{type:'object',additionalProperties:false,required:['type','locations','budgetMin','budgetMax','noBudget','sizeMin','sizeMax','bedrooms','bathrooms','features','notes'],properties:{
+ ready:{type:'boolean',description:'True when type, at least one area, budget (or noBudget) and size (or noSize) are known.'},
+ fields:{type:'object',additionalProperties:false,required:['type','locations','budgetMin','budgetMax','noBudget','noSize','sizeMin','sizeMax','bedrooms','bathrooms','features','notes'],properties:{
   type:nullable({type:'string',enum:propertyTypes}),
   locations:{type:'array',items:{type:'string',enum:areas}},
-  budgetMin:nullable({type:'integer'}),budgetMax:nullable({type:'integer'}),noBudget:{type:'boolean',description:'True when the buyer has no fixed budget.'},
+  budgetMin:nullable({type:'integer'}),budgetMax:nullable({type:'integer'}),noBudget:{type:'boolean',description:'True when the buyer has no fixed budget.'},noSize:{type:'boolean',description:'True when the buyer has no size preference.'},
   sizeMin:nullable({type:'integer'}),sizeMax:nullable({type:'integer'}),
   bedrooms:nullable({type:'integer'}),bathrooms:nullable({type:'integer'}),
   features:{type:'array',items:{type:'string',enum:features}},
@@ -128,7 +129,7 @@ function clean(out:AssistantReply):AssistantReply{
  if(sizeMin&&sizeMax&&sizeMin>sizeMax)[sizeMin,sizeMax]=[sizeMax,sizeMin];
  return {reply:text(out.reply,800),ready:out.ready===true,fields:{type,
   locations:[...new Set((f.locations??[]).filter(l=>areas.includes(l)))].slice(0,12),
-  budgetMin:f.noBudget===true?null:budgetMin,budgetMax:f.noBudget===true?null:budgetMax,noBudget:f.noBudget===true,sizeMin,sizeMax,
+  budgetMin:f.noBudget===true?null:budgetMin,budgetMax:f.noBudget===true?null:budgetMax,noBudget:f.noBudget===true,noSize:f.noSize===true,sizeMin:f.noSize===true?null:sizeMin,sizeMax:f.noSize===true?null:sizeMax,
   bedrooms:rooms?null:int(f.bedrooms,31),bathrooms:rooms?null:int(f.bathrooms,31),
   features:[...new Set((f.features??[]).filter(x=>features.includes(x)))].slice(0,20),
   notes:text(f.notes,700)||null}};
