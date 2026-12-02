@@ -7,7 +7,7 @@ const ms=(name:string)=>bigint(name,{mode:'number'});
 
 export const users=pgTable('users',{
  id:serial('id').primaryKey(),
- email:text('email').notNull().unique(), // stored lower case
+ email:text('email').unique(), // stored lower case; optional since December 2026 (accounts sign in with their mobile)
  passwordHash:text('password_hash').notNull(), // pbkdf2$iterations$salt$hash (src/auth/password.ts)
  name:text('name').notNull(),
  phone:text('phone').notNull(), // Egyptian mobile, national 10 digits without the leading 0 (1xxxxxxxxx)
@@ -17,7 +17,7 @@ export const users=pgTable('users',{
  disabled:boolean('disabled').notNull().default(false),
  createdAt:ms('created_at').notNull(), // ms since epoch
  lastLoginAt:ms('last_login_at'),
-},t=>[index('users_hubspot_contact').on(t.hubspotContactId)]);
+},t=>[index('users_hubspot_contact').on(t.hubspotContactId),index('users_phone').on(t.phone)]);
 
 // Only the SHA-256 of the cookie token is stored, so a database leak does not expose live sessions.
 export const sessions=pgTable('sessions',{

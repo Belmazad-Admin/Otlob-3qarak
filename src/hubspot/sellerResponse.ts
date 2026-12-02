@@ -17,8 +17,8 @@ const TASK_TO_CONTACT=204,TASK_TO_DEAL=216; // HubSpot-defined association type 
 // broker/company: "أنا وسيط عقاري" was ticked → contact is tagged Broker and tasks are marked "[Broker]".
 export type Broker={broker:boolean;company:string};
 // name/phone/broker/company come from the signed-in website account (the routes merge them in); email is the account's.
-export type SellerResponse={requestId:string;name:string;phone:string;email?:string;size:number;price:number;details:string}&Broker;
-export type SellerSearch={name:string;phone:string;email?:string;type:string;location:string;size:number;price:number;bedrooms:number;bathrooms:number;features:string[];details:string}&Broker;
+export type SellerResponse={requestId:string;name:string;phone:string;email?:string;account?:boolean;size:number;price:number;details:string}&Broker;
+export type SellerSearch={name:string;phone:string;email?:string;account?:boolean;type:string;location:string;size:number;price:number;bedrooms:number;bathrooms:number;features:string[];details:string}&Broker;
 // contactId/dealId (when created) let the website account record what it sent.
 export type SellerResult={status:'created'|'duplicate';tasks:number;failedOwners:string[];contactId?:string;dealId?:string};
 export class InputError extends Error{}
@@ -72,7 +72,7 @@ async function dedupeKey(prefix:'SR'|'SK',...parts:string[]){
 }
 
 // email: the signed-in website account's e-mail (stored on new contacts; added to existing ones that have none).
-type Submitter={name:string;mobile:string;email?:string}&Broker;
+type Submitter={name:string;mobile:string;email?:string;account?:boolean}&Broker;
 const findOrCreateSeller=(s:Submitter)=>findOrCreateContact(s.name,s.mobile,s.broker?'Broker':'Seller',s.broker?{company:s.company}:{},s.email);
 // Finds a contact by Egyptian mobile (several stored formats), or creates one with the given user type.
 export async function findOrCreateContact(name:string,mobile:string,userType:'Seller'|'Buyer'|'Broker',extra:Record<string,string>={},email?:string){
@@ -117,7 +117,7 @@ function describe(d:Demand){
  return {type:label(d.type,'en'),where:d.locations.map(l=>label(l,'en')).join(' / '),size,budget,band:d.band?label(d.band,'en'):'',features:d.features.map(f=>label(f,'en')).join(', ')||'—'};
 }
 const sellerBlock=(s:Submitter,seller:{id:string;created:boolean})=>brokerLine(s)+
- `<p><strong>${s.broker?'Broker':'Seller'}</strong><br>Name: ${esc(s.name)}${s.broker?`<br>Brokerage: ${esc(s.company)}`:''}<br>Mobile: +20${s.mobile}${s.email?`<br>Website account: ${esc(s.email)}`:'<br>Sent as a guest (no website account)'}<br>Contact: <a href="${link(seller.id)}">${link(seller.id)}</a>${seller.created?' (new contact created from the website)':' (existing contact)'}</p>`;
+ `<p><strong>${s.broker?'Broker':'Seller'}</strong><br>Name: ${esc(s.name)}${s.broker?`<br>Brokerage: ${esc(s.company)}`:''}<br>Mobile: +20${s.mobile}${s.account?`<br>Website account: ${s.email?esc(s.email):'yes (mobile sign-in, no e-mail)'}`:'<br>Sent as a guest (no website account)'}<br>Contact: <a href="${link(seller.id)}">${link(seller.id)}</a>${seller.created?' (new contact created from the website)':' (existing contact)'}</p>`;
 const contactAssoc=(id:string)=>({to:{id},types:[{associationCategory:'HUBSPOT_DEFINED',associationTypeId:TASK_TO_CONTACT}]});
 
 type TaskPlan={subject:string;body:string;associations:ReturnType<typeof contactAssoc>[];dealId?:string};
@@ -166,7 +166,7 @@ export async function submitSellerResponse(input:SellerResponse):Promise<SellerR
  const buyer=wishlist.contacts.get(input.requestId),demand=wishlist.requests.find(d=>d.id===input.requestId);
  if(!buyer||!demand)throw new InputError('requestId');
  const mobile=egyptianMobile(input.phone)!,key=await dedupeKey('SR',buyer.id,mobile);
- const who={name:input.name,mobile,email:input.email,broker:input.broker,company:input.company};
+ const who={name:input.name,mobile,email:input.email,account:input.account??!!input.email,broker:input.broker,company:input.company};
  return createCallTasks(key,who,async seller=>{
   const deals=await buyerDeals(buyer.id);
   const d=describe(demand),p=buyer.properties;
@@ -188,7 +188,7 @@ export async function submitSellerSearch(input:SellerSearch):Promise<SellerResul
  const mobile=egyptianMobile(input.phone)!,key=await dedupeKey('SK',mobile,input.type,input.location);
  const type=label(input.type,'en'),where=label(input.location,'en');
  const featureText=input.features.map(f=>label(f,'en')).join(', ');
- const who={name:input.name,mobile,email:input.email,broker:input.broker,company:input.company};
+ const who={name:input.name,mobile,email:input.email,account:input.account??!!input.email,broker:input.broker,company:input.company};
  return createCallTasks(key,who,async seller=>{
   const offerDeal=await createOfferDeal({kind:'keep_looking',key,sellerId:seller.id,sellerName:input.name,brokerCompany:input.company,property:`${type} · ${where}`,area:input.size,price:input.price,
    details:[input.details,featureText&&`Features: ${featureText}`,input.bedrooms||input.bathrooms?`Bedrooms / bathrooms: ${input.bedrooms} / ${input.bathrooms}`:''].filter(Boolean).join('\n')});

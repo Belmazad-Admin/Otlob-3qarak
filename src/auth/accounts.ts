@@ -1,7 +1,7 @@
 // Server-only: website accounts for buyers and sellers (Postgres, db/schema.ts).
-// E-mail + password sign-in; sessions are random tokens in an HttpOnly cookie, stored hashed in Postgres so signing out
+// Mobile (or e-mail) + password sign-in; the mobile is required, the e-mail optional (December 2026). Sessions are random tokens in an HttpOnly cookie, stored hashed in Postgres so signing out
 // or disabling an account takes effect at once. Every request or offer is tied to the signed-in account.
-import {eq,lt} from 'drizzle-orm';
+import {and,eq,lt,ne} from 'drizzle-orm';
 import {getDb} from '@/db';
 import {users,sessions,loginAttempts,submissions,type User} from '@/db/schema';
 import {b64,hashPassword,verifyPassword,DUMMY_HASH} from './password';
@@ -9,20 +9,22 @@ import {brokerFields,egyptianMobile,InputError} from '../hubspot/sellerResponse'
 import {clientIp} from '../clientIp';
 
 const COOKIE='bm_user',SESSION_MS=30*24*60*60_000;
-// 5 failures lock an e-mail; an IP gets 30, because mobile networks share one IP between many people.
+// 5 failures lock a mobile/e-mail; an IP gets 30, because mobile networks share one IP between many people.
 const LOCK_MS=15*60_000,lockAfter=(key:string)=>key.startsWith('ip:')?30:5;
 const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 const sha256=async(s:string)=>b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 
 // What the browser may see about the signed-in account (never the hash or HubSpot IDs).
 export type PublicUser={name:string;email:string;phone:string;broker:boolean;company:string};
-export const publicUser=(u:User):PublicUser=>({name:u.name,email:u.email,phone:'0'+u.phone,broker:u.isBroker,company:u.company});
+export const publicUser=(u:User):PublicUser=>({name:u.name,email:u.email??'',phone:'0'+u.phone,broker:u.isBroker,company:u.company});
 
 export function validEmail(v:unknown){
  const email=text(v,200).toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))throw new InputError('email');
  return email;
 }
+// Optional e-mail: empty means none.
+export function optionalEmail(v:unknown){return text(v,200)?validEmail(v):null;}
 export function validPassword(v:unknown){
  const password=typeof v==='string'?v:'';
  if(password.length<8||password.length>200)throw new InputError('password');
@@ -79,30 +81,41 @@ async function noteFailure(keys:string[]){
  }
 }
 
-export class AuthError extends Error{} // 'exists' | 'invalid' | 'locked' | 'disabled'
+export class AuthError extends Error{} // 'exists' (e-mail) | 'exists-phone' | 'invalid' | 'locked' | 'disabled'
 
 export async function signUp(input:Record<string,unknown>,request:Request){
- const email=validEmail(input.email),password=validPassword(input.password),profile=validProfile(input);
+ const email=optionalEmail(input.email),password=validPassword(input.password),profile=validProfile(input);
  const db=getDb();
- if(await db.select({id:users.id}).from(users).where(eq(users.email,email)).then(r=>r[0]))throw new AuthError('exists');
+ // One account per mobile number (it is how people sign in), and per e-mail when one is given.
+ if(await db.select({id:users.id}).from(users).where(eq(users.phone,profile.phone)).then(r=>r[0]))throw new AuthError('exists-phone');
+ if(email&&await db.select({id:users.id}).from(users).where(eq(users.email,email)).then(r=>r[0]))throw new AuthError('exists');
  const user=await db.insert(users).values({email,passwordHash:await hashPassword(password),...profile,createdAt:Date.now()}).returning().then(r=>r[0]);
  return {user,cookie:await startSession(user.id,request)};
 }
 
 export async function signIn(input:Record<string,unknown>,request:Request){
- const email=text(input.email,200).toLowerCase(),password=typeof input.password==='string'?input.password:'';
- const keys=[`ip:${clientIp(request)}`,`email:${email}`];
+ // "login" is a mobile number or an e-mail ("email" is still accepted from older pages).
+ const login=text(input.login??input.email,200).toLowerCase(),password=typeof input.password==='string'?input.password:'';
+ const mobile=login.includes('@')?null:egyptianMobile(login);
+ const keys=[`ip:${clientIp(request)}`,mobile?`mobile:${mobile}`:`email:${login}`];
  if(await locked(keys))throw new AuthError('locked');
- const user=await getDb().select().from(users).where(eq(users.email,email)).then(r=>r[0]);
- const ok=await verifyPassword(password,user?.passwordHash??DUMMY_HASH);
- if(!user||!ok){await noteFailure(keys);throw new AuthError('invalid');}
+ // Accounts made before December 2026 may share a mobile: try each (oldest first).
+ const candidates=await getDb().select().from(users).where(mobile?eq(users.phone,mobile):eq(users.email,login)).orderBy(users.id).limit(5);
+ let user:User|undefined;
+ for(const c of candidates)if(await verifyPassword(password,c.passwordHash)){user=c;break;}
+ if(!candidates.length)await verifyPassword(password,DUMMY_HASH); // same time whether or not the account exists
+ if(!user){await noteFailure(keys);throw new AuthError('invalid');}
  if(user.disabled)throw new AuthError('disabled');
  await getDb().delete(loginAttempts).where(eq(loginAttempts.key,keys[1]));
  return {user,cookie:await startSession(user.id,request)};
 }
 
 export async function updateProfile(user:User,input:Record<string,unknown>){
- return getDb().update(users).set(validProfile(input)).where(eq(users.id,user.id)).returning().then(r=>r[0]);
+ const profile=validProfile(input),db=getDb();
+ const email=input.email===undefined?user.email:optionalEmail(input.email);
+ if(profile.phone!==user.phone&&await db.select({id:users.id}).from(users).where(and(eq(users.phone,profile.phone),ne(users.id,user.id))).then(r=>r[0]))throw new AuthError('exists-phone');
+ if(email&&email!==user.email&&await db.select({id:users.id}).from(users).where(and(eq(users.email,email),ne(users.id,user.id))).then(r=>r[0]))throw new AuthError('exists');
+ return db.update(users).set({...profile,email}).where(eq(users.id,user.id)).returning().then(r=>r[0]);
 }
 
 export async function changePassword(user:User,input:Record<string,unknown>,request:Request){
@@ -143,7 +156,7 @@ export function submitterRoute(handler:(request:Request,body:Record<string,unkno
   try{
    const user=await currentUser(request);
    let who:Submitter;
-   if(user)who={user,name:user.name,phone:'0'+user.phone,broker:user.isBroker,company:user.company,email:user.email};
+   if(user)who={user,name:user.name,phone:'0'+user.phone,broker:user.isBroker,company:user.company,email:user.email??undefined};
    else{
     if(typeof body.website==='string'&&body.website.trim())return Response.json({status:'invalid',field:'body'},{status:400,headers:noStore}); // bot trap
     who={user:null,name:typeof body.name==='string'?body.name:'',phone:typeof body.phone==='string'?body.phone:'',broker:body.broker===true,company:typeof body.company==='string'?body.company:''};

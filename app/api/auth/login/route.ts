@@ -1,6 +1,6 @@
 import {AuthError,publicUser,sameOrigin,signIn} from '@/src/auth/accounts';
 
-// POST {email,password}: sign in. 5 failures for an e-mail (30 for an IP) lock sign-in for 15 minutes.
+// POST {login,password}: sign in with mobile or e-mail. 5 failures for a mobile/e-mail (30 for an IP) lock sign-in for 15 minutes.
 const noStore={'cache-control':'no-store'};
 export async function POST(request:Request){
  if(!sameOrigin(request))return Response.json({status:'forbidden'},{status:403,headers:noStore});

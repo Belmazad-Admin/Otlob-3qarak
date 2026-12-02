@@ -312,7 +312,7 @@ function Accounts({focus,onAuthLost}:{focus:number|null;onAuthLost:()=>void}){
   <div className="adm-split">
    <ul className="adm-list" aria-label="Accounts">{!accounts?<li className="adm-empty">Loading accounts…</li>:!list.length?<li className="adm-empty">No accounts here yet.</li>:list.map(a=><li key={a.id}><button className={selected===a.id?'on':''} onClick={()=>{setSelected(a.id);showDetail();}}>
     <span className="row1"><strong>{a.name}</strong>{a.disabled&&<span className="badge rejected">Disabled</span>}</span>
-    <span className="row2">{a.email} · <bdi dir="ltr">{a.phone}</bdi></span>
+    <span className="row2">{a.email?<>{a.email} · </>:null}<bdi dir="ltr">{a.phone}</bdi></span>
     <span className="row2">{plural(a.requests,'request')} · {plural(a.offers,'offer')} · joined {ms(a.createdAt)}</span>{a.broker&&<span><BrokerBadge company={a.company}/></span>}</button></li>)}</ul>
    {current?<AccountDetail key={current.id+String(current.disabled)} a={current} onChanged={load} onAuthLost={onAuthLost} onBack={()=>setSelected(null)}/>:<div className="adm-card adm-placeholder"><Eye size={26}/><p>Select an account to see everything it sent.</p></div>}
   </div></main>;
@@ -322,8 +322,8 @@ function AccountDetail({a,onChanged,onAuthLost,onBack}:{a:Account;onChanged:()=>
  const [items,setItems]=useState<Tracked[]|null>(null);const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);const [temp,setTemp]=useState('');
  useEffect(()=>{api<{items:Tracked[]}>(`/api/admin/accounts/${a.id}`).then(d=>setItems(d.items)).catch(e=>{if((e as {status?:number}).status===401)onAuthLost();else setMsg({ok:false,text:'Could not load this account’s activity.'});});},[a.id,onAuthLost]);
  async function act(action:'reset'|'disable'|'enable'){
-  if(action==='reset'&&!confirm(`Reset the password for ${a.email}? They will be signed out everywhere.`))return;
-  if(action==='disable'&&!confirm(`Disable ${a.email}? They will be signed out and cannot sign in until the account is enabled again.`))return;
+  if(action==='reset'&&!confirm(`Reset the password for ${a.email||a.phone}? They will be signed out everywhere.`))return;
+  if(action==='disable'&&!confirm(`Disable ${a.email||a.phone}? They will be signed out and cannot sign in until the account is enabled again.`))return;
   setBusy(action);setMsg(null);setTemp('');
   try{const r=await api<{password?:string}>(`/api/admin/accounts/${a.id}`,{method:'POST',body:JSON.stringify({action})});
    if(r.password){setTemp(r.password);setMsg({ok:true,text:'Password reset. Give this temporary password to the user (it is shown only once); they can change it in “My account”.'});}
@@ -336,12 +336,12 @@ function AccountDetail({a,onChanged,onAuthLost,onBack}:{a:Account;onChanged:()=>
   if(i.kind==='buyer_request')return {title:`${en(s.type??'other')} · ${(s.locations??[]).map(en).join(', ')}`,facts:[s.sizeMin?`${s.sizeMin.toLocaleString('en-US')}–${area(s.sizeMax)}`:'',s.budgetMax?`${egp(s.budgetMin??0)} – ${egp(s.budgetMax)}`:''],note:s.notes};
   if(i.kind==='offer')return {title:`Offer on ${s.requestId??i.ref}`,facts:[area(s.size),price(s.price)],note:s.details};
   return {title:`Keep looking · ${en(s.type??'other')} · ${en(s.location??'')}`,facts:[area(s.size),price(s.price)],note:s.details};};
- return <section className="adm-card adm-detail" aria-label={`Account ${a.email}`}>
+ return <section className="adm-card adm-detail" aria-label={`Account ${a.email||a.phone}`}>
   <BackToList onBack={onBack}/>
   <div className="adm-detail-head"><div><h2>{a.name}</h2>{a.disabled&&<span className="badge rejected">Disabled</span>}{a.broker&&<> <BrokerBadge company={a.company}/></>}</div>
    {a.hubspotUrl&&<a className="adm-btn" href={a.hubspotUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>Open in HubSpot</a>}</div>
   <h3><LockKeyhole size={15}/>Account (team only)</h3>
-  <dl className="adm-private"><div><dt>E-mail</dt><dd><a href={`mailto:${a.email}`}><Mail size={13}/>{a.email}</a></dd></div><div><dt>Mobile</dt><dd><a href={`tel:${a.phone}`} dir="ltr"><Phone size={13}/>{a.phone}</a></dd></div>
+  <dl className="adm-private"><div><dt>E-mail</dt><dd>{a.email?<a href={`mailto:${a.email}`}><Mail size={13}/>{a.email}</a>:'—'}</dd></div><div><dt>Mobile</dt><dd><a href={`tel:${a.phone}`} dir="ltr"><Phone size={13}/>{a.phone}</a></dd></div>
    <div><dt>Joined</dt><dd>{ms(a.createdAt)}</dd></div><div><dt>Last sign-in</dt><dd>{ms(a.lastLoginAt)}</dd></div>
    <div><dt>Broker</dt><dd>{a.broker?`Yes · ${a.company}`:'No'}</dd></div><div><dt>Sent</dt><dd>{plural(a.requests,'buyer request')} · {plural(a.offers,'offer')}</dd></div></dl>
   <h3><Eye size={15}/>Everything this account sent</h3>

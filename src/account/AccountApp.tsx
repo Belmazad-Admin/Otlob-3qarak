@@ -65,16 +65,16 @@ function Profile({me,lang,onSaved}:{me:AccountUser;lang:Lang;onSaved:(u:AccountU
  const t=content[lang];const [broker,setBroker]=useState(me.broker),[busy,setBusy]=useState(false),[msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);
  async function save(form:HTMLFormElement){
   const f=new FormData(form),v=(k:string)=>String(f.get(k)??'');setBusy(true);setMsg(null);
-  try{const res=await fetch('/api/account',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('name'),phone:v('phone'),broker,company:broker?v('company'):''})});
+  try{const res=await fetch('/api/account',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name:v('name'),phone:v('phone'),email:v('email'),broker,company:broker?v('company'):''})});
    const data=await res.json().catch(()=>({})) as {status?:string;field?:string;user?:AccountUser};
    if(res.ok&&data.user){onSaved(data.user);setMsg({ok:true,text:t.saved});}else setMsg({ok:false,text:authMessage(t,data)});}
   catch{setMsg({ok:false,text:t.authError});}finally{setBusy(false);}
  }
  return <section className="account-card" aria-labelledby="my-profile"><h2 id="my-profile"><UserRound size={18}/>{t.profileTitle}</h2>
   <form onSubmit={e=>{e.preventDefault();save(e.currentTarget);}}>
-   <label className="field"><span>{t.email}</span><input value={me.email} dir="ltr" readOnly disabled/></label>
    <label className="field"><span>{t.name}</span><input name="name" defaultValue={me.name} autoComplete="name" required minLength={2} maxLength={100}/></label>
-   <label className="field"><span>{t.phone}</span><input name="phone" defaultValue={me.phone} type="tel" dir="ltr" autoComplete="tel" required pattern="(\+?20|0)?1[0125][0-9]{8}"/></label>
+   <label className="field"><span>{t.phone}</span><input name="phone" defaultValue={me.phone} type="tel" dir="ltr" autoComplete="tel" required maxLength={25}/></label>
+   <label className="field"><span>{t.emailOptional}</span><input name="email" defaultValue={me.email} type="email" dir="ltr" autoComplete="email" placeholder="name@example.com" maxLength={200}/></label>
    <label className="check-option consent"><input type="checkbox" checked={broker} onChange={e=>setBroker(e.target.checked)}/>{t.brokerQuestion}</label>
    {broker&&<label className="field"><span>{t.brokerCompany}</span><input name="company" defaultValue={me.company} required minLength={2} maxLength={100} autoComplete="organization"/></label>}
    {msg&&<p className={msg.ok?'account-ok':'error'} role={msg.ok?'status':'alert'}>{msg.text}</p>}

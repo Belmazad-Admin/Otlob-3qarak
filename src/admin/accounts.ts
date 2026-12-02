@@ -18,7 +18,7 @@ export async function listAccounts(){
   db.select({userId:submissions.userId,kind:submissions.kind,n:count()}).from(submissions).groupBy(submissions.userId,submissions.kind)]);
  const counts=new Map<number,{requests:number;offers:number}>();
  for(const r of perKind){const c=counts.get(r.userId)??{requests:0,offers:0};if(r.kind==='buyer_request')c.requests+=r.n;else c.offers+=r.n;counts.set(r.userId,c);}
- return all.sort((a,b)=>b.createdAt-a.createdAt).map(u=>({id:u.id,name:u.name,email:u.email,phone:'0'+u.phone,broker:u.isBroker,company:u.company,disabled:u.disabled,
+ return all.sort((a,b)=>b.createdAt-a.createdAt).map(u=>({id:u.id,name:u.name,email:u.email??'',phone:'0'+u.phone,broker:u.isBroker,company:u.company,disabled:u.disabled,
   createdAt:u.createdAt,lastLoginAt:u.lastLoginAt,hubspotUrl:u.hubspotContactId?contactUrl(u.hubspotContactId):'',...(counts.get(u.id)??{requests:0,offers:0})}));
 }
 
@@ -46,8 +46,8 @@ export async function setDisabled(id:number,disabled:boolean){
 
 // "e-mail (#id)" label for the admin activity log.
 export async function accountLabel(id:number){
- const r=await getDb().select({email:users.email}).from(users).where(eq(users.id,id)).then(r=>r[0]);
- return r?`${r.email} (#${id})`:`Account #${id}`;
+ const r=await getDb().select({email:users.email,phone:users.phone}).from(users).where(eq(users.id,id)).then(r=>r[0]);
+ return r?`${r.email??'0'+r.phone} (#${id})`:`Account #${id}`;
 }
 
 // HubSpot contact ID → website account, for the "Account" link on Buyers and Sellers rows.
@@ -58,7 +58,7 @@ export async function accountsByContact(){
   const [fromUsers,fromSubs]=await Promise.all([
    db.select({contact:users.hubspotContactId,id:users.id,email:users.email}).from(users).where(isNotNull(users.hubspotContactId)),
    db.select({contact:submissions.hubspotContactId,id:users.id,email:users.email}).from(submissions).innerJoin(users,eq(users.id,submissions.userId)).where(isNotNull(submissions.hubspotContactId))]);
-  for(const r of [...fromSubs,...fromUsers])if(r.contact)out.set(r.contact,{id:r.id,email:r.email});
+  for(const r of [...fromSubs,...fromUsers])if(r.contact)out.set(r.contact,{id:r.id,email:r.email??`Account #${r.id}`});
  }catch(error){console.error('accounts lookup:',error instanceof Error?error.message:error);} // no database: rows simply have no link
  return out;
 }

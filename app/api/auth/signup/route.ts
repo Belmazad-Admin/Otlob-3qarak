@@ -1,7 +1,7 @@
 import {AuthError,publicUser,sameOrigin,signUp} from '@/src/auth/accounts';
 import {InputError} from '@/src/hubspot/sellerResponse';
 
-// POST {name,email,phone,password,broker,company}: create a buyer/seller account and sign in.
+// POST {name,phone,email?,password,broker,company}: create a buyer/seller account (mobile required, e-mail optional) and sign in.
 const noStore={'cache-control':'no-store'};
 export async function POST(request:Request){
  if(!sameOrigin(request))return Response.json({status:'forbidden'},{status:403,headers:noStore});

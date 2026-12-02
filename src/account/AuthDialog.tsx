@@ -11,7 +11,7 @@ import PasswordInput from '../PasswordInput';
 export type AuthReason='offer'|'request'|'account';
 type T=typeof content.ar;
 const FIELD_ERRORS:Record<string,keyof T>={email:'emailError',password:'passwordError',name:'nameError',phone:'mobileError',company:'companyError'};
-const STATUS_ERRORS:Record<string,keyof T>={exists:'authExists',invalid:'authInvalid',locked:'authLocked',disabled:'authDisabled'};
+const STATUS_ERRORS:Record<string,keyof T>={exists:'authExists','exists-phone':'authExistsPhone',invalid:'authInvalid',locked:'authLocked',disabled:'authDisabled'};
 // Maps an /api/auth/* or /api/account* error response to its message.
 export const authMessage=(t:T,data:{status?:string;field?:string})=>t[(data.field&&FIELD_ERRORS[data.field])||(data.status&&STATUS_ERRORS[data.status])||'authError'] as string;
 
@@ -22,7 +22,7 @@ export default function AuthDialog({open,lang,reason,onClose,onDone}:{open:boole
  const switchMode=(m:'in'|'up')=>{setMode(m);setError('');};
  async function submit(form:HTMLFormElement){
   const f=new FormData(form),v=(k:string)=>String(f.get(k)??'');
-  const body=mode==='in'?{email:v('email'),password:v('password')}:{name:v('name'),email:v('email'),phone:v('phone'),password:v('password'),broker,company:broker?v('company'):''};
+  const body=mode==='in'?{login:v('login'),password:v('password')}:{name:v('name'),email:v('email'),phone:v('phone'),password:v('password'),broker,company:broker?v('company'):''};
   setBusy(true);setError('');
   try{
    const res=await fetch(mode==='in'?'/api/auth/login':'/api/auth/signup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
@@ -39,10 +39,12 @@ export default function AuthDialog({open,lang,reason,onClose,onDone}:{open:boole
   <div className="auth-tabs" role="group" aria-label={t.myAccount}>{(['up','in'] as const).map(m=><button type="button" key={m} aria-pressed={mode===m} className={mode===m?'selected':''} onClick={()=>switchMode(m)}>{m==='in'?t.signIn:t.signUp}</button>)}</div>
   <form key={mode} className="auth-form" onSubmit={e=>{e.preventDefault();submit(e.currentTarget);}}>
    {mode==='up'&&<label className="auth-field"><span>{t.name}</span><input name="name" autoComplete="name" required minLength={2} maxLength={100}/></label>}
-   <div className={mode==='up'?'auth-pair':undefined}>
-    <label className="auth-field"><span>{t.email}</span><input name="email" type="email" dir="ltr" autoComplete="email" placeholder="name@example.com" required maxLength={200}/></label>
-    {mode==='up'&&<label className="auth-field"><span>{t.phone}</span><input name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="010 0000 0000" required pattern="(\+?20|0)?1[0125][0-9]{8}"/></label>}
-   </div>
+   {/* The mobile is the account's sign-in; the e-mail is optional (December 2026). */}
+   {mode==='in'?<label className="auth-field"><span>{t.loginId}</span><input name="login" dir="ltr" autoComplete="username" placeholder="010 0000 0000" required maxLength={200}/></label>
+    :<div className="auth-pair">
+    <label className="auth-field"><span>{t.phone}</span><input name="phone" type="tel" dir="ltr" autoComplete="tel" placeholder="010 0000 0000" required maxLength={25}/></label>
+    <label className="auth-field"><span>{t.emailOptional}</span><input name="email" type="email" dir="ltr" autoComplete="email" placeholder="name@example.com" maxLength={200}/></label>
+   </div>}
    <label className="auth-field"><span>{t.password}{mode==='up'&&<small>{t.passwordHint}</small>}</span><PasswordInput name="password" dir="ltr" autoComplete={mode==='in'?'current-password':'new-password'} required minLength={mode==='up'?8:1} maxLength={200} showLabel={t.showPassword} hideLabel={t.hidePassword}/></label>
    {mode==='up'&&<div className={`auth-broker${broker?' on':''}`}><label className="auth-check"><input type="checkbox" checked={broker} onChange={e=>setBroker(e.target.checked)}/>{t.brokerQuestion}</label>
     {broker&&<label className="auth-field"><span>{t.brokerCompany}</span><input name="company" required minLength={2} maxLength={100} autoComplete="organization"/></label>}</div>}
