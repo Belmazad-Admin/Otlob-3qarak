@@ -7,6 +7,7 @@ import {users,sessions,loginAttempts,submissions,type User} from '@/db/schema';
 import {b64,hashPassword,verifyPassword,DUMMY_HASH} from './password';
 import {brokerFields,egyptianMobile,InputError} from '../hubspot/sellerResponse';
 import {clientIp} from '../clientIp';
+import {env} from '../env';
 
 const COOKIE='bm_user',SESSION_MS=30*24*60*60_000;
 // 5 failures lock a mobile/e-mail; an IP gets 30, because mobile networks share one IP between many people.
@@ -53,7 +54,8 @@ async function startSession(userId:number,request:Request){
 }
 
 export async function currentUser(request:Request):Promise<User|null>{
- const token=tokenOf(request);if(!token)return null;
+ // No database (local demo): there are no accounts, so an old sign-in cookie just means "not signed in".
+ const token=tokenOf(request);if(!token||!env.DATABASE_URL)return null;
  const db=getDb();
  const row=await db.select({user:users,expiresAt:sessions.expiresAt}).from(sessions).innerJoin(users,eq(users.id,sessions.userId)).where(eq(sessions.tokenHash,await sha256(token))).then(r=>r[0]);
  if(!row||row.expiresAt<Date.now()||row.user.disabled)return null;

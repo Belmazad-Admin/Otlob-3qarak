@@ -736,3 +736,8 @@ html[lang=ar] .ai-top .ai-heading h2{line-height:1.4}
 .size-range{display:flex;align-items:center;gap:6px;min-width:0}.size-range input{flex:1 1 0;min-width:0}.size-range>span{color:var(--muted)}
 .field>span.size-range{display:flex;margin-bottom:0;font-size:inherit;font-weight:inherit}
 .size-range>span{flex:none}
+/* No fixed budget + chat "Review and post my request" (December 2026) */
+.no-budget{font-size:14px;font-weight:500;margin-bottom:6px}
+.chat-review{margin-top:10px;width:100%;justify-content:center;gap:8px;min-height:44px}
+.chat-review-hint{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:11px 13px;border-radius:var(--radius-sm);background:var(--pale-blue);color:var(--ink);font-size:13px;line-height:1.6}
+.chat-review-hint svg{flex:none;margin-top:2px;color:var(--blue)}

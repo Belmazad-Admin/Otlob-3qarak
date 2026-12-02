@@ -1,6 +1,6 @@
 'use client';
 import {useState,useEffect,useRef,useCallback} from 'react';
-import {ArrowLeft,ArrowRight,Check,Plus,Search,MapPin,ChevronDown,CheckCircle2,Send,LockKeyhole,Globe2,Copy,X,Menu as MenuIcon,UserRound,Sparkles,UsersRound,Building2} from 'lucide-react';
+import {ClipboardCheck,ArrowLeft,ArrowRight,Check,Plus,Search,MapPin,ChevronDown,CheckCircle2,Send,LockKeyhole,Globe2,Copy,X,Menu as MenuIcon,UserRound,Sparkles,UsersRound,Building2} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {content,sellerCopy,label,requestTitle,requestPlaces,type Lang} from './content';
 import {requests,propertyTypes,areas,features,residential,initialRequest,validateStep,WIZARD_FIELD,defaultSeller,matchRequests,TYPE_GROUPS,catOf,type TypeGroup,type Demand,type PropertyRequest,type SellerProperty} from './data';
@@ -50,7 +50,7 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
  const account=useAccount(),me=account.user;
  const [auth,setAuth]=useState<{reason:AuthReason;then?:(u:AccountUser)=>void}|null>(null);
  // Guests may publish, send offers and "keep looking" with just a name and mobile (signing in stays optional).
- const [guestBroker,setGuestBroker]=useState(false),[trap,setTrap]=useState(''),[formMsg,setFormMsg]=useState('');
+ const [chatHint,setChatHint]=useState(false),[guestBroker,setGuestBroker]=useState(false),[trap,setTrap]=useState(''),[formMsg,setFormMsg]=useState('');
  const heading=useRef<HTMLHeadingElement>(null);
  const [menu,setMenu]=useState(false),headerRef=useRef<HTMLElement>(null),menuButton=useRef<HTMLButtonElement>(null);
  // The header floats transparent over the hero photo and turns solid once the page scrolls.
@@ -108,14 +108,15 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
  };
  const showCategory=(g:TypeGroup)=>{setFilter(g);setQuery('');setLimit(FEED_PAGE);scroll('requests');};
  // focus=false when the chat assistant moves the wizard, so typing in the chat isn't interrupted.
- const changeStep=(s:number,focus=true)=>{setStep(s);setError('');setErrorField('');if(focus)setTimeout(()=>heading.current?.focus(),40);};
+ const changeStep=(s:number,focus=true)=>{setStep(s);setError('');setErrorField('');setChatHint(false);if(focus)setTimeout(()=>heading.current?.focus(),40);};
  // Chat assistant → wizard: apply what it understood, then show the first step still missing
  // (or the notes/consent step once the essentials are known; publishing still needs consent and sign-in).
  const applyAssistant=(f:AssistantFields,ready:boolean)=>{
   const patch:Partial<PropertyRequest>={};
   if(f.type)Object.assign(patch,{type:f.type},!residential.includes(f.type)?{bedrooms:0,bathrooms:0,floor:''}:{});
   if(f.locations.length)patch.locations=f.locations;
-  if(f.budgetMin||f.budgetMax){const max=f.budgetMax??Math.max(f.budgetMin!,r.budgetMax),min=f.budgetMin??Math.min(Math.round(max*.6),r.budgetMin);Object.assign(patch,{budgetMin:Math.min(min,max),budgetMax:max});}
+  if(f.noBudget)Object.assign(patch,{noBudget:true,budgetMin:0,budgetMax:0});
+  else if(f.budgetMin||f.budgetMax){patch.noBudget=false;const max=f.budgetMax??Math.max(f.budgetMin!,r.budgetMax),min=f.budgetMin??Math.min(Math.round(max*.6),r.budgetMin);Object.assign(patch,{budgetMin:Math.min(min,max),budgetMax:max});}
   if(f.sizeMin||f.sizeMax){const min=f.sizeMin??f.sizeMax!,max=f.sizeMax??min;Object.assign(patch,{sizeMin:Math.min(min,max),sizeMax:Math.max(min,max)});}
   if(f.bedrooms!=null)patch.bedrooms=f.bedrooms;
   if(f.bathrooms!=null)patch.bathrooms=f.bathrooms;
@@ -123,7 +124,7 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
   if(f.notes)patch.notes=f.notes;
   setR(v=>({...v,...patch}));
   // Judge by what the buyer actually said: the form's default budget and size don't count as answers.
-  const target=ready?6:!f.type?1:!f.locations.length?2:!f.budgetMax&&!f.budgetMin?3:!f.sizeMin&&!f.sizeMax?4:5;
+  const target=ready?6:!f.type?1:!f.locations.length?2:!f.budgetMax&&!f.budgetMin&&!f.noBudget?3:!f.sizeMin&&!f.sizeMax?4:5;
   if(target!==step)changeStep(target,false);
  };
  // One chat conversation, shown in the blue wizard panel and in the floating corner widget.
@@ -140,7 +141,10 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
   updateSeller(next);
   if(ready)runAI(next);
  };
- const chat=useBuyerChat(lang,audience==='seller'?'seller':'buyer',(f,ready)=>'location' in f?applySellerAssistant(f,ready):applyAssistant(f,ready));
+ // "Review and post my request" in the chat: the answers are already in the wizard; it opens the contact step (or the
+ // public review when that step is already complete) so the buyer checks the request before posting.
+ const reviewFromChat=()=>{const target=validateStep(6,r,!me)?6:7;changeStep(target,false);setChatHint(target===6);setError('');setErrorField('');scroll('request');};
+ const chat=useBuyerChat(lang,audience==='seller'?'seller':'buyer',(f,ready)=>'location' in f?applySellerAssistant(f,ready):applyAssistant(f,ready),reviewFromChat);
  // A failed step names the exact field, highlights it and moves the cursor there (first input of a group).
  const next=async()=>{const e=validateStep(step,r,!me);if(e){const id=WIZARD_FIELD[e]??'';setError(t[e as 'error']??t.error);setErrorField(id);
   setTimeout(()=>{const el=id?document.getElementById(id):null;(el?.matches('input,select,textarea,button')?el:el?.querySelector<HTMLElement>('input,button'))?.focus();},40);return;}if(step<7){changeStep(step+1);return;}publish();};
@@ -155,8 +159,8 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
  // Type chips come from the requests that match the search, most common first, with counts.
  const typeCounts=Object.entries(searched.reduce<Record<string,number>>((m,d)=>{m[d.type]=(m[d.type]||0)+1;return m;},{})).sort((a,b)=>b[1]-a[1]);
  const filtered=searched.filter(d=>filter==='all'||d.type===filter||catOf(d.type)===filter).sort(byNewest);
- const publicDemand:Demand={id:t.newRequest,type:r.type,locations:r.locations,min:r.budgetMin,max:r.budgetMax,sizeMin:r.sizeMin,sizeMax:r.sizeMax,features:r.features,matches:0,posted:t.newRequest,note:r.notes,bedrooms:r.bedrooms,bathrooms:r.bathrooms};
- const summary=(d:Demand)=>`${t.demand}: ${title(d)} — ${places(d)}. ${num(d.sizeMin)}–${num(d.sizeMax)} ${t.sqm}. ${money(d.min)}–${money(d.max)} ${t.million}. ${d.features.map(l).join('، ')}`;
+ const publicDemand:Demand={id:t.newRequest,type:r.type,locations:r.locations,min:r.budgetMin,max:r.budgetMax,...(r.noBudget?{band:'band_open'}:{}),sizeMin:r.sizeMin,sizeMax:r.sizeMax,features:r.features,matches:0,posted:t.newRequest,note:r.notes,bedrooms:r.bedrooms,bathrooms:r.bathrooms};
+ const summary=(d:Demand)=>`${t.demand}: ${title(d)} — ${places(d)}. ${num(d.sizeMin)}–${num(d.sizeMax)} ${t.sqm}. ${d.band==='band_open'?`${t.budget}: ${t.openBudget}`:`${money(d.min)}–${money(d.max)} ${t.million}`}. ${d.features.map(l).join('، ')}`;
  const share=async()=>{try{await navigator.clipboard.writeText(summary(publicDemand));setCopied(true);}catch{setCopied(false);}};
  // One request card, used in the feed, the wizard's review step and the request details.
  // Buyers stay anonymous: no name or contact, only what the buyer wants, its age and the public BM reference.
@@ -231,10 +235,10 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
  {audience==='buyer'&&<section className="wizard-section shell" id="request"><div className="wizard-intro"><h2>{t.wizardTitle}</h2><p>{t.wizardDesc}</p><BuyerChat chat={chat} lang={lang} live={!chat.widgetOpen}/></div><div className="wizard"><div className="wizard-progress"><span>{t.step} {num(step)} {t.of} {num(7)}</span><strong>{t.wizardSteps[step-1]}</strong></div><div className="progress-track" role="progressbar" aria-label={t.progressLabel} aria-valuenow={step} aria-valuemin={1} aria-valuemax={7}><span style={{width:`${step/7*100}%`}}/></div><div className="wizard-body" key={step}><h3 ref={heading} tabIndex={-1}>{t.wizardTitles[step-1]}</h3>
   {step===1&&<div className="type-groups" id="w-type" data-invalid={errorField==="w-type"||undefined} aria-describedby={errorField==="w-type"?"wizard-error":undefined}>{TYPE_GROUPS.map(([g,types])=><div key={g} className="type-group" data-cat={g} role="group" aria-labelledby={`tg-${g}`}><h4 id={`tg-${g}`}>{t[g]}</h4><div className="type-tiles">{types.map(p=><button key={p} type="button" className={`type-tile${r.type===p?' selected':''}`} aria-pressed={r.type===p} onClick={()=>update({type:p,...(!residential.includes(p)?{bedrooms:0,bathrooms:0,floor:''}:{})})}><PropertyIcon type={p} size={36}/><span>{l(p)}</span>{r.type===p&&<Check className="type-tile-check" size={15} aria-hidden="true"/>}</button>)}</div></div>)}</div>}
  {step===2&&<><label className="searchbox"><Search size={18}/><input placeholder={t.areaSearch} aria-label={t.areaSearch} value={areaQuery} onChange={e=>setAreaQuery(e.target.value)}/></label><div className="area-options" id="w-areas" role="group" aria-label={t.wizardSteps[1]} data-invalid={errorField==="w-areas"||undefined} aria-describedby={errorField==="w-areas"?"wizard-error":undefined}>{areas.filter(a=>l(a).toLowerCase().includes(areaQuery.toLowerCase())).map(a=><label className="check-option" key={a}><input type="checkbox" checked={r.locations.includes(a)} onChange={()=>update({locations:r.locations.includes(a)?r.locations.filter(x=>x!==a):[...r.locations,a]})}/><MapPin size={16}/>{l(a)}</label>)}</div><small>{num(r.locations.length)} {t.selected}</small></>}
- {step===3&&<><div className="field-pair"><Field title={`${t.min} (${t.egp})`}><input {...inv("w-budget-min")} inputMode="numeric" value={r.budgetMin?r.budgetMin.toLocaleString('en-US'):''} onChange={e=>update({budgetMin:Number(e.target.value.replace(/[^0-9]/g,''))})}/></Field><Field title={`${t.max} (${t.egp})`}><input {...inv("w-budget-max")} inputMode="numeric" value={r.budgetMax?r.budgetMax.toLocaleString('en-US'):''} onChange={e=>update({budgetMax:Number(e.target.value.replace(/[^0-9]/g,''))})}/></Field></div><label className="range-label">{t.max}<input type="range" min="1000000" max="200000000" step="500000" value={r.budgetMax} onChange={e=>update({budgetMax:Number(e.target.value)})}/></label><div className="range-ends"><span>1 {t.million}</span><span>200 {t.million}</span></div><div className="budget-display">{money(r.budgetMin)}–{money(r.budgetMax)} <small>{t.million}</small></div></>}
+ {step===3&&<><label className="check-option no-budget"><input type="checkbox" checked={!!r.noBudget} onChange={e=>update(e.target.checked?{noBudget:true,budgetMin:0,budgetMax:0}:{noBudget:false,budgetMin:initialRequest.budgetMin,budgetMax:initialRequest.budgetMax})}/>{t.noBudget}</label>{r.noBudget?<p className="micro-note">{t.noBudgetHint}</p>:<><div className="field-pair"><Field title={`${t.min} (${t.egp})`}><input {...inv("w-budget-min")} inputMode="numeric" value={r.budgetMin?r.budgetMin.toLocaleString('en-US'):''} onChange={e=>update({budgetMin:Number(e.target.value.replace(/[^0-9]/g,''))})}/></Field><Field title={`${t.max} (${t.egp})`}><input {...inv("w-budget-max")} inputMode="numeric" value={r.budgetMax?r.budgetMax.toLocaleString('en-US'):''} onChange={e=>update({budgetMax:Number(e.target.value.replace(/[^0-9]/g,''))})}/></Field></div><label className="range-label">{t.max}<input type="range" min="1000000" max="200000000" step="500000" value={r.budgetMax} onChange={e=>update({budgetMax:Number(e.target.value)})}/></label><div className="range-ends"><span>1 {t.million}</span><span>200 {t.million}</span></div><div className="budget-display">{money(r.budgetMin)}–{money(r.budgetMax)} <small>{t.million}</small></div></>}</>}
  {step===4&&<><div className="field-pair"><Field title={`${t.size} ${t.min} (${t.sqm})`}><input {...inv("w-size-min")} type="number" min="1" value={r.sizeMin||''} onChange={e=>update({sizeMin:Number(e.target.value)})}/></Field><Field title={`${t.size} ${t.max} (${t.sqm})`}><input {...inv("w-size-max")} type="number" min="1" value={r.sizeMax||''} onChange={e=>update({sizeMax:Number(e.target.value)})}/></Field></div>{residential.includes(r.type)&&<><div className="field-pair"><Field title={t.bedrooms}><input {...inv("w-bedrooms")} type="number" min="0" max="30" value={r.bedrooms} onChange={e=>update({bedrooms:Number(e.target.value)})}/></Field><Field title={t.bathrooms}><input {...inv("w-bathrooms")} type="number" min="0" max="30" value={r.bathrooms} onChange={e=>update({bathrooms:Number(e.target.value)})}/></Field></div><Field title={`${t.floor} (${t.optional})`}><input value={r.floor} placeholder={t.any} onChange={e=>update({floor:e.target.value})}/></Field></>}</>}
  {step===5&&<div className="must-chips">{features.map(f=><button key={f} aria-pressed={r.features.includes(f)} className={r.features.includes(f)?'selected':''} onClick={()=>update({features:r.features.includes(f)?r.features.filter(x=>x!==f):[...r.features,f]})}>{r.features.includes(f)?<Check size={16}/>:<Plus size={16}/>} {l(f)}</button>)}</div>}
- {step===6&&<><Field title={`${t.notes} (${t.optional})`}><textarea maxLength={700} rows={3} value={r.notes} placeholder={t.notesPlaceholder} onChange={e=>update({notes:e.target.value})}/></Field><p className="micro-note">{t.notePrivacy}</p>{sendingAs}{wizardGuest}<p className="form-privacy"><LockKeyhole size={17}/>{t.privacy}</p><label className="check-option consent"><input {...inv("w-consent")} type="checkbox" checked={r.consent} onChange={e=>update({consent:e.target.checked})}/>{t.consent}</label></>}
+ {step===6&&<>{chatHint&&<p className="chat-review-hint" role="status"><ClipboardCheck size={17} aria-hidden="true"/>{t.chatReviewHint}</p>}<Field title={`${t.notes} (${t.optional})`}><textarea maxLength={700} rows={3} value={r.notes} placeholder={t.notesPlaceholder} onChange={e=>update({notes:e.target.value})}/></Field><p className="micro-note">{t.notePrivacy}</p>{sendingAs}{wizardGuest}<p className="form-privacy"><LockKeyhole size={17}/>{t.privacy}</p><label className="check-option consent"><input {...inv("w-consent")} type="checkbox" checked={r.consent} onChange={e=>update({consent:e.target.checked})}/>{t.consent}</label></>}
  {step===7&&<><p className="preview-label">{t.publicPreview}</p>{demandCard(publicDemand,true)}{residential.includes(r.type)&&<p>{t.bedrooms}: {r.bedrooms||t.any} · {t.bathrooms}: {r.bathrooms||t.any} · {t.floor}: {r.floor||t.any}</p>}<div className="review-edits">{[1,2,3,4,5,6].map(s=><button key={s} onClick={()=>changeStep(s)}>{t.edit} {t.wizardSteps[s-1]}</button>)}</div><p className="form-privacy"><LockKeyhole size={16}/>{t.privacy}</p></>}
  {error&&<p className="error" id="wizard-error" role="alert">{error}</p>}</div><div className="wizard-bottom"><button className="text-button" disabled={step===1||busy} onClick={()=>changeStep(step-1)}>{t.back}</button><button className="button primary" disabled={busy} onClick={next}>{busy?t.publishing:step===7?t.publish:t.next}</button></div></div></section>}
  {audience==='buyer'&&feedSection}

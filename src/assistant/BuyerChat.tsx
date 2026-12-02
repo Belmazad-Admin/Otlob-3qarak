@@ -6,15 +6,16 @@
 // One conversation (useBuyerChat, held by the page) is shown in two places: inside the blue "What property is on your
 // mind?" panel (buyer view only), and in the floating widget in the bottom corner (ChatWidget, both views).
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Send,Sparkles,Check,RotateCcw,X,MessageCircle,ArrowDown} from 'lucide-react';
+import {Send,Sparkles,Check,RotateCcw,X,MessageCircle,ArrowDown,ClipboardCheck} from 'lucide-react';
 import {content,label,type Lang} from '../content';
 import type {AssistantFields,ChatMode,SellerFields} from './buyerAssistant';
 import {scrollBehavior} from '../motion';
 
-type Turn={role:'user'|'assistant';text:string;filled?:string};
+// ready: the buyer assistant has everything it needs; the latest such reply offers "Review and post my request".
+type Turn={role:'user'|'assistant';text:string;filled?:string;ready?:boolean};
 export type ChatFields=AssistantFields|SellerFields;
 
-export function useBuyerChat(lang:Lang,mode:ChatMode,onFields:(fields:ChatFields,ready:boolean)=>void){
+export function useBuyerChat(lang:Lang,mode:ChatMode,onFields:(fields:ChatFields,ready:boolean)=>void,onReview?:()=>void){
  const t=content[lang];
  const [enabled,setEnabled]=useState(false),[turns,setTurns]=useState<Turn[]>([]),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const [widgetOpen,setWidgetOpen]=useState(false);
@@ -32,7 +33,7 @@ export function useBuyerChat(lang:Lang,mode:ChatMode,onFields:(fields:ChatFields
   ?[f.type&&label(f.type,lang),f.location&&label(f.location,lang),f.size?`${num(f.size)} ${t.sqm}`:'',f.price?`${num(f.price/1e6)} ${t.million}`:'',
     f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))]
   :[f.type&&label(f.type,lang),f.locations.map(k=>label(k,lang)).join(lang==='ar'?'، ':', '),
-    f.budgetMax?`${f.budgetMin?`${num(f.budgetMin/1e6)}–`:''}${num(f.budgetMax/1e6)} ${t.million}`:'',f.sizeMin?`${num(f.sizeMin)}${f.sizeMax&&f.sizeMax!==f.sizeMin?`–${num(f.sizeMax)}`:''} ${t.sqm}`:'',
+    f.noBudget?t.openBudget:f.budgetMax?`${f.budgetMin?`${num(f.budgetMin/1e6)}–`:''}${num(f.budgetMax/1e6)} ${t.million}`:'',f.sizeMin?`${num(f.sizeMin)}${f.sizeMax&&f.sizeMax!==f.sizeMin?`–${num(f.sizeMax)}`:''} ${t.sqm}`:'',
     f.bedrooms?`${f.bedrooms} ${t.bedrooms}`:'',...f.features.map(k=>label(k,lang))]).filter(Boolean).join(' · ');
 
  async function send(text:string){
@@ -44,13 +45,15 @@ export function useBuyerChat(lang:Lang,mode:ChatMode,onFields:(fields:ChatFields
    const data=await res.json().catch(()=>({})) as {status?:string;field?:string;reply?:string;fields?:ChatFields;ready?:boolean};
    if(res.ok&&data.reply&&data.fields){
     fieldsRef.current(data.fields,!!data.ready);
-    setTurns([...next,{role:'assistant',text:data.reply,filled:summary(data.fields)}]);
+    setTurns([...next,{role:'assistant',text:data.reply,filled:summary(data.fields),ready:mode==='buyer'&&!!data.ready}]);
    }else{setTurns(turns);setInput(message);setNotice(res.status===429?t.chatLimit:data.status==='paused'?t.chatPaused:data.field==='too-long'?t.chatLong:t.chatError);}
   }catch{setTurns(turns);setInput(message);setNotice(t.chatError);}
   finally{setBusy(false);}
  }
  const restart=()=>{setTurns([]);setNotice('');};
- return {enabled,mode,turns,input,setInput,busy,notice,send,restart,widgetOpen,setWidgetOpen};
+ // Review: closes the corner widget and hands over to the request form for checking and posting.
+ const review=onReview?()=>{setWidgetOpen(false);onReview();}:undefined;
+ return {enabled,mode,turns,input,setInput,busy,notice,send,restart,widgetOpen,setWidgetOpen,review};
 }
 export type BuyerChatState=ReturnType<typeof useBuyerChat>;
 
@@ -71,7 +74,7 @@ export default function BuyerChat({chat,lang,autoFocus=false,live=true}:{chat:Bu
  return <div className="chat" role="region" aria-label={c.label}>
   <div className="chat-log" ref={log} role="log" aria-live={live?'polite':'off'}>
    <p className="chat-msg assistant"><Sparkles size={15} aria-hidden="true"/><span>{c.greeting}</span></p>
-   {chat.turns.map((m,i)=><div key={i} className={`chat-msg ${m.role}`}>{m.role==='assistant'&&<Sparkles size={15} aria-hidden="true"/>}<span>{m.text}{m.filled&&<small className="chat-filled"><Check size={13} aria-hidden="true"/>{c.filled}: {m.filled}</small>}</span></div>)}
+   {chat.turns.map((m,i)=><div key={i} className={`chat-msg ${m.role}`}>{m.role==='assistant'&&<Sparkles size={15} aria-hidden="true"/>}<span>{m.text}{m.filled&&<small className="chat-filled"><Check size={13} aria-hidden="true"/>{c.filled}: {m.filled}</small>}{m.ready&&i===chat.turns.length-1&&chat.review&&<button type="button" className="button primary chat-review" onClick={chat.review}><ClipboardCheck size={16} aria-hidden="true"/>{t.chatReview}</button>}</span></div>)}
    {chat.busy&&<p className="chat-msg assistant chat-typing" role="status"><Sparkles size={15} aria-hidden="true"/><span>{t.chatThinking}</span></p>}
   </div>
   {!chat.turns.length&&<div className="chat-examples">{c.examples.map(x=><button type="button" key={x} onClick={()=>submit(x)} disabled={chat.busy}>{x}</button>)}</div>}

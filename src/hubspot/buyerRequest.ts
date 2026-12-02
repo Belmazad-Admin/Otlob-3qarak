@@ -14,13 +14,13 @@ export const WEBSITE_SOURCE='website'; // value of the contact property website_
 const HS_TYPE:Record<string,string>={apartment:'Residential',villa:'Residential',chalet:'Residential',office:'Commercial',retail:'Commercial',commercial:'Commercial',building:'Commercial',land:'Land',factory:'Industrial',warehouse:'Industrial'};
 const HS_SUBTYPE:Record<string,string>={apartment:'Apartment',villa:'Villa',chalet:'Chalet',office:'Office Space',retail:'Retail',commercial:'Commercial',building:'Building',land:'Land Use',factory:'Factory',warehouse:'Warehouse',other:'Other'};
 const HS_GOVERNORATE:Record<string,string>={giza:'Giza',cairo:'Cairo',sharkia:'Sharkia',alexandria:'Alexandria',matrouh:'Matrouh',suez:'Suez',redsea:'Red Sea',beheira:'Beheira',dakahlia:'Dakahlia'};
-const band=(max:number)=>max<5e6?'Under 5 million':max<=10e6?'5 - 10 million':max<=50e6?'10 - 50 million':'Above 50 million';
+const band=(max:number)=>!max?'Open':max<5e6?'Under 5 million':max<=10e6?'5 - 10 million':max<=50e6?'10 - 50 million':'Above 50 million';
 const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 const num=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
 export function validateBuyerRequest(input:Record<string,unknown>):PropertyRequest{
  const r:PropertyRequest={intent:'buy',type:text(input.type,30),locations:Array.isArray(input.locations)?[...new Set(input.locations.filter((l):l is string=>typeof l==='string'&&areas.includes(l)))].slice(0,12):[],
-  budgetMin:num(input.budgetMin),budgetMax:num(input.budgetMax),sizeMin:num(input.sizeMin),sizeMax:num(input.sizeMax),bedrooms:Math.max(0,Math.min(30,num(input.bedrooms))),bathrooms:Math.max(0,Math.min(30,num(input.bathrooms))),
+  noBudget:input.noBudget===true,budgetMin:input.noBudget===true?0:num(input.budgetMin),budgetMax:input.noBudget===true?0:num(input.budgetMax),sizeMin:num(input.sizeMin),sizeMax:num(input.sizeMax),bedrooms:Math.max(0,Math.min(30,num(input.bedrooms))),bathrooms:Math.max(0,Math.min(30,num(input.bathrooms))),
   floor:text(input.floor,40),features:Array.isArray(input.features)?input.features.filter((f):f is string=>typeof f==='string'&&features.includes(f)).slice(0,20):[],
   notes:text(input.notes,700),name:text(input.name,100),phone:text(input.phone,25),consent:input.consent===true,...brokerFields(input)};
  if(!propertyTypes.includes(r.type))throw new InputError('type');
@@ -42,7 +42,7 @@ export async function submitBuyerRequest(r:PropertyRequest,email?:string,account
 
  const govs=[...new Set(r.locations.map(l=>HS_GOVERNORATE[governorates[l]]).filter(Boolean))];
  const en=(k:string)=>label(k,'en'),egp=(n:number)=>`${n.toLocaleString('en-US')} EGP`;
- const summary=[`Website request: ${en(r.type)} in ${r.locations.map(en).join(' / ')}`,`area ${r.sizeMin.toLocaleString('en-US')}–${r.sizeMax.toLocaleString('en-US')} m²`,`budget ${egp(r.budgetMin)} – ${egp(r.budgetMax)}`,
+ const summary=[`Website request: ${en(r.type)} in ${r.locations.map(en).join(' / ')}`,`area ${r.sizeMin.toLocaleString('en-US')}–${r.sizeMax.toLocaleString('en-US')} m²`,r.noBudget?'budget open (no fixed budget)':`budget ${egp(r.budgetMin)} – ${egp(r.budgetMax)}`,
   r.bedrooms||r.bathrooms?`bedrooms / bathrooms ${r.bedrooms} / ${r.bathrooms}`:'',r.floor?`floor ${r.floor}`:'',r.features.length?`must-haves: ${r.features.map(en).join(', ')}`:'',r.notes?`buyer notes: ${r.notes}`:'',r.broker?`submitted by a broker: ${r.company}`:''].filter(Boolean).join('\n');
  // HubSpot validates additional_requirments as letters/numbers only, so the stored copy is plain words;
  // the full formatted summary goes into the review task.
@@ -53,7 +53,7 @@ export async function submitBuyerRequest(r:PropertyRequest,email?:string,account
   website_listing_status:'pending',website_listing_comment:'',website_listing_reviewed_by:'',website_listing_reviewed_at:'',
   // The buyer's exact choices become the public post (the team can still edit it in the admin).
   website_public_type:r.type,website_public_locations:r.locations.join(';'),website_public_features:r.features.join(';'),
-  website_public_size_min:String(r.sizeMin),website_public_size_max:String(r.sizeMax),website_public_budget_min:String(r.budgetMin),website_public_budget_max:String(r.budgetMax)};
+  website_public_size_min:String(r.sizeMin),website_public_size_max:String(r.sizeMax),website_public_budget_min:r.noBudget?'':String(r.budgetMin),website_public_budget_max:r.noBudget?'':String(r.budgetMax)};
 
  const contact=await findOrCreateContact(r.name,mobile,r.broker?'Broker':'Buyer',wishlist,email);
  // An existing contact gets this request as their current wishlist (and goes back to Pending for review).
