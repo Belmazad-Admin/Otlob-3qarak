@@ -1,5 +1,9 @@
 export const propertyTypes=['apartment','villa','chalet','office','retail','land','building','warehouse','factory','commercial','other'];
 export const areas=['zayed','newcairo','october','maadi','heliopolis','alex','coast','capital','gamalon','nasrcity','dokki','tenthramadan'];
+// Whole governorates a buyer can ask for ("anywhere in Cairo"), most asked first; every one exists in HubSpot's
+// preferred_locations. Sellers still pick a city or area (`areas`).
+export const governorateKeys=['gov_cairo','gov_giza','gov_alexandria','gov_sharkia','gov_qaliubiya','gov_matrouh','gov_redsea','gov_southsinai','gov_suez','gov_ismailia','gov_portsaid','gov_damietta','gov_dakahlia','gov_beheira','gov_gharbiya','gov_menofia','gov_kafralsheikh','gov_fayoum','gov_benisuef','gov_minya','gov_assiut','gov_sohag','gov_qena','gov_luxor','gov_aswan','gov_newvalley','gov_northsinai'];
+export const buyerAreas=[...governorateKeys,...areas];
 export const features=['finished','sea','parking','compound','ready','installments','corner','road','license','garden'];
 // Governorate of each district, so a governorate-level buyer request matches properties inside it.
 export const governorates:Record<string,string>={zayed:'giza',october:'giza',gamalon:'giza',hadayekoctober:'giza',dokki:'giza',mohandessin:'giza',haram:'giza',newcairo:'cairo',maadi:'cairo',heliopolis:'cairo',nasrcity:'cairo',zamalek:'cairo',shorouk:'cairo',badr:'cairo',madinaty:'cairo',capital:'cairo',shoubra:'cairo',tenthramadan:'sharkia',belbeis:'sharkia',coast:'matrouh',alex:'alexandria',sokhna:'suez',sahlhasheesh:'redsea',somabay:'redsea',makadi:'redsea',damanhour:'beheira',mansoura:'dakahlia'};

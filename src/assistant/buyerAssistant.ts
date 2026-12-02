@@ -9,7 +9,7 @@ import {getDb} from '@/db';
 import {loginAttempts} from '@/db/schema';
 import {recordUsage,type OpenAIUsage} from './usage';
 import {label} from '../content';
-import {areas,features,propertyTypes,residential} from '../data';
+import {areas,buyerAreas,features,propertyTypes,residential} from '../data';
 
 // Model is overridable with the OPENAI_MODEL setting; the default is a small, cheap model that suits form-filling chat.
 export const DEFAULT_MODEL='gpt-5-mini';
@@ -37,15 +37,15 @@ Rules:
 - Never ask for or repeat a name, phone number, e-mail or address; the buyer's account already has their contact details. If they share contact details, do not put them anywhere.
 - Use only these values. If the buyer names an area that is not in the list, choose the closest listed area only if it is clearly the same place; otherwise leave it out and mention it in notes.
 - Money is in Egyptian pounds as whole numbers: "8 مليون" = 8000000, "مليون ونص" = 1500000, "500 ألف" = 500000. A single budget like "حوالي 8 مليون" means budgetMin 7000000 and budgetMax 9000000 (about ±12%). "لحد 10 مليون" means budgetMax 10000000 and budgetMin about 60% of it. Same idea for size in m²; one feddan = 4200 m². If the buyer says they have no fixed budget, the budget is open or they don't know yet ("مفيش ميزانية محددة", "على حسب العرض"), set noBudget true and leave budgetMin and budgetMax null; ask about the budget once at most. Likewise, if the buyer has no size preference ("any size", "no area range", "مش فارقة المساحة", "أي مساحة"), set noSize true, leave sizeMin and sizeMax null and do not ask about size again. A budget or size with "no range" / "exactly" means that one number for both min and max.
-- Areas: if the buyer names only a governorate ("Cairo", "Giza", "الشرقية"), put every listed area in that governorate (the label before " · " is the governorate) and keep exactly that set in later replies unless the buyer changes it.
+- Areas: if the buyer names only a governorate ("Cairo", "Giza", "الشرقية"), use that whole-governorate value (gov_cairo, gov_giza, gov_sharkia…), not a list of its cities. Use a city or area value only when the buyer names that place. Keep the same set in later replies unless the buyer changes it.
 - Return the COMPLETE form as you now understand it from the whole conversation (not only the latest message). Keep earlier answers unless the buyer changes them. Use null or [] for anything unknown.
 - notes: one short sentence in the buyer's language with wishes that do not fit the other fields (view, floor, finishing details, timing). No contact details. null if none.
 
 Property types (type):
 ${options(propertyTypes)}
 
-Areas (locations):
-${options(areas)}
+Areas (locations; gov_ values mean the whole governorate):
+${options(buyerAreas)}
 
 Must-haves (features):
 ${options(features)}`;
@@ -56,7 +56,7 @@ const SCHEMA={type:'object',additionalProperties:false,required:['reply','fields
  ready:{type:'boolean',description:'True when type, at least one area, budget (or noBudget) and size (or noSize) are known.'},
  fields:{type:'object',additionalProperties:false,required:['type','locations','budgetMin','budgetMax','noBudget','noSize','sizeMin','sizeMax','bedrooms','bathrooms','features','notes'],properties:{
   type:nullable({type:'string',enum:propertyTypes}),
-  locations:{type:'array',items:{type:'string',enum:areas}},
+  locations:{type:'array',items:{type:'string',enum:buyerAreas}},
   budgetMin:nullable({type:'integer'}),budgetMax:nullable({type:'integer'}),noBudget:{type:'boolean',description:'True when the buyer has no fixed budget.'},noSize:{type:'boolean',description:'True when the buyer has no size preference.'},
   sizeMin:nullable({type:'integer'}),sizeMax:nullable({type:'integer'}),
   bedrooms:nullable({type:'integer'}),bathrooms:nullable({type:'integer'}),
@@ -128,7 +128,7 @@ function clean(out:AssistantReply):AssistantReply{
  if(budgetMin&&budgetMax&&budgetMin>budgetMax)[budgetMin,budgetMax]=[budgetMax,budgetMin];
  if(sizeMin&&sizeMax&&sizeMin>sizeMax)[sizeMin,sizeMax]=[sizeMax,sizeMin];
  return {reply:text(out.reply,800),ready:out.ready===true,fields:{type,
-  locations:[...new Set((f.locations??[]).filter(l=>areas.includes(l)))].slice(0,12),
+  locations:[...new Set((f.locations??[]).filter(l=>buyerAreas.includes(l)))].slice(0,12),
   budgetMin:f.noBudget===true?null:budgetMin,budgetMax:f.noBudget===true?null:budgetMax,noBudget:f.noBudget===true,noSize:f.noSize===true,sizeMin:f.noSize===true?null:sizeMin,sizeMax:f.noSize===true?null:sizeMax,
   bedrooms:rooms?null:int(f.bedrooms,31),bathrooms:rooms?null:int(f.bathrooms,31),
   features:[...new Set((f.features??[]).filter(x=>features.includes(x)))].slice(0,20),

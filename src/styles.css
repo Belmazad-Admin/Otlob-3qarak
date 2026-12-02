@@ -741,3 +741,6 @@ html[lang=ar] .ai-top .ai-heading h2{line-height:1.4}
 .chat-review{margin-top:10px;width:100%;justify-content:center;gap:8px;min-height:44px}
 .chat-review-hint{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:11px 13px;border-radius:var(--radius-sm);background:var(--pale-blue);color:var(--ink);font-size:13px;line-height:1.6}
 .chat-review-hint svg{flex:none;margin-top:2px;color:var(--blue)}
+/* Location step: whole governorates, then cities and areas (December 2026) */
+.area-options .area-group{grid-column:1/-1;margin:6px 0 -2px;font-size:12px;font-weight:600;color:var(--muted);text-transform:none}
+.area-options .area-group:first-child{margin-top:0}

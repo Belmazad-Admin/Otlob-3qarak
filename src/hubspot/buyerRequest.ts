@@ -6,20 +6,22 @@ import {invalidateWishlist} from './feed';
 import {publicId} from './wishlist';
 import {brokerFields,brokerLine,createTeamCallTasks,egyptianMobile,findOrCreateContact,InputError,taskTag} from './sellerResponse';
 import {label} from '../content';
-import {areas,features,governorates,propertyTypes,validateStep,type PropertyRequest} from '../data';
+import {buyerAreas,features,governorates,propertyTypes,validateStep,type PropertyRequest} from '../data';
 
 export const WEBSITE_SOURCE='website'; // value of the contact property website_request_source
 
 // Website values → the existing HubSpot wishlist fields the team already uses.
 const HS_TYPE:Record<string,string>={apartment:'Residential',villa:'Residential',chalet:'Residential',office:'Commercial',retail:'Commercial',commercial:'Commercial',building:'Commercial',land:'Land',factory:'Industrial',warehouse:'Industrial'};
 const HS_SUBTYPE:Record<string,string>={apartment:'Apartment',villa:'Villa',chalet:'Chalet',office:'Office Space',retail:'Retail',commercial:'Commercial',building:'Building',land:'Land Use',factory:'Factory',warehouse:'Warehouse',other:'Other'};
-const HS_GOVERNORATE:Record<string,string>={giza:'Giza',cairo:'Cairo',sharkia:'Sharkia',alexandria:'Alexandria',matrouh:'Matrouh',suez:'Suez',redsea:'Red Sea',beheira:'Beheira',dakahlia:'Dakahlia'};
+// HubSpot preferred_locations values (all 27 governorates), keyed like our gov_ keys without the prefix.
+const HS_GOV_VALUES=['Alexandria','Assiut','Aswan','Beheira','Beni Suef','Cairo','Dakahlia','Damietta','Fayoum','Gharbiya','Giza','Ismailia','Kafr Al sheikh','Luxor','Matrouh','Menofia','Minya','New Valley','North Sinai','Port Said','Qaliubiya','Qena','Red Sea','Sharkia','Sohag','South Sinai','Suez'];
+const HS_GOVERNORATE:Record<string,string>=Object.fromEntries(HS_GOV_VALUES.map(v=>[v.toLowerCase().replace(/[^a-z]/g,''),v]));
 const band=(max:number)=>!max?'Open':max<5e6?'Under 5 million':max<=10e6?'5 - 10 million':max<=50e6?'10 - 50 million':'Above 50 million';
 const text=(v:unknown,max:number)=>typeof v==='string'?v.trim().slice(0,max):'';
 const num=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 
 export function validateBuyerRequest(input:Record<string,unknown>):PropertyRequest{
- const r:PropertyRequest={intent:'buy',type:text(input.type,30),locations:Array.isArray(input.locations)?[...new Set(input.locations.filter((l):l is string=>typeof l==='string'&&areas.includes(l)))].slice(0,12):[],
+ const r:PropertyRequest={intent:'buy',type:text(input.type,30),locations:Array.isArray(input.locations)?[...new Set(input.locations.filter((l):l is string=>typeof l==='string'&&buyerAreas.includes(l)))].slice(0,12):[],
   noBudget:input.noBudget===true,budgetMin:input.noBudget===true?0:num(input.budgetMin),budgetMax:input.noBudget===true?0:num(input.budgetMax),noSize:input.noSize===true,sizeMin:input.noSize===true?0:num(input.sizeMin),sizeMax:input.noSize===true?0:num(input.sizeMax),bedrooms:Math.max(0,Math.min(30,num(input.bedrooms))),bathrooms:Math.max(0,Math.min(30,num(input.bathrooms))),
   floor:text(input.floor,40),features:Array.isArray(input.features)?input.features.filter((f):f is string=>typeof f==='string'&&features.includes(f)).slice(0,20):[],
   notes:text(input.notes,700),name:text(input.name,100),phone:text(input.phone,25),consent:input.consent===true,...brokerFields(input)};
@@ -40,7 +42,7 @@ export async function submitBuyerRequest(r:PropertyRequest,email?:string,account
  const key=[...new Uint8Array(digest).slice(0,8)].map(b=>b.toString(16).padStart(2,'0')).join('');
  const seen=recent.get(key);if(seen&&Date.now()-seen.at<10*60_000)return {status:'duplicate',reference:seen.ref};
 
- const govs=[...new Set(r.locations.map(l=>HS_GOVERNORATE[governorates[l]]).filter(Boolean))];
+ const govs=[...new Set(r.locations.map(l=>HS_GOVERNORATE[l.startsWith('gov_')?l.slice(4):governorates[l]]).filter(Boolean))];
  const en=(k:string)=>label(k,'en'),egp=(n:number)=>`${n.toLocaleString('en-US')} EGP`;
  const summary=[`Website request: ${en(r.type)} in ${r.locations.map(en).join(' / ')}`,r.noSize?'area any size (not specified)':`area ${r.sizeMin.toLocaleString('en-US')}–${r.sizeMax.toLocaleString('en-US')} m²`,r.noBudget?'budget open (no fixed budget)':`budget ${egp(r.budgetMin)} – ${egp(r.budgetMax)}`,
   r.bedrooms||r.bathrooms?`bedrooms / bathrooms ${r.bedrooms} / ${r.bathrooms}`:'',r.floor?`floor ${r.floor}`:'',r.features.length?`must-haves: ${r.features.map(en).join(', ')}`:'',r.notes?`buyer notes: ${r.notes}`:'',r.broker?`submitted by a broker: ${r.company}`:''].filter(Boolean).join('\n');
