@@ -1,5 +1,6 @@
 'use client';
 // "My account" (/account): the buyer/seller's details, password, and every request and offer they sent with its status.
+import {useLang} from '../useLang';
 import {useCallback,useEffect,useState} from 'react';
 import {ArrowLeft,ArrowRight,Globe2,LogOut,UserRound,LockKeyhole,FileText,Handshake} from 'lucide-react';
 import {content,label,type Lang} from '../content';
@@ -14,7 +15,7 @@ type Item={id:number;kind:'buyer_request'|'offer'|'keep_looking';ref:string;crea
 type Data={user:AccountUser;joinedAt:number;items:Item[]};
 
 export default function AccountApp(){
- const [lang,setLang]=useState<Lang>('ar');const t=content[lang];const l=(k:string)=>label(k,lang);
+ const [lang,setLang]=useLang();const t=content[lang];const l=(k:string)=>label(k,lang);
  const account=useAccount();const me=account.user;
  const [data,setData]=useState<Data|null>(null),[loadError,setLoadError]=useState(false);
  useEffect(()=>{document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang;document.title=`${t.myAccount} | belmazad.com`;},[lang,t.myAccount]);

@@ -1,4 +1,5 @@
 'use client';
+import {useLang} from './useLang';
 import {useState,useEffect,useRef,useCallback} from 'react';
 import {ClipboardCheck,ArrowLeft,ArrowRight,Check,Plus,Search,MapPin,ChevronDown,CheckCircle2,Send,LockKeyhole,Globe2,Copy,X,Menu as MenuIcon,UserRound,Sparkles,UsersRound,Building2} from 'lucide-react';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
@@ -36,7 +37,7 @@ async function fetchFeed():Promise<(f:Feed)=>Feed>{
 export type Audience='buyer'|'seller';
 export default function Marketplace({initialAudience='buyer'}:{initialAudience?:Audience}){
  // One page, two views: "بتشتري" (buyer) and "بتبيع" (seller). The seller view overrides wording only.
- const [lang,setLang]=useState<Lang>('ar'),[audience,setAudience]=useState<Audience>(initialAudience);
+ const [lang,setLang]=useLang(),[audience,setAudience]=useState<Audience>(initialAudience);
  const t={...content[lang],...(audience==='seller'?sellerCopy[lang]:{})} as typeof content.ar;
  const primaryTarget=audience==='seller'?'matching':'request';const l=(s:string)=>label(s,lang);const Arrow=lang==='ar'?ArrowLeft:ArrowRight;
  const [filter,setFilter]=useState('all'),[query,setQuery]=useState(''),[limit,setLimit]=useState(FEED_PAGE),[detail,setDetail]=useState<Demand|null>(null),[respond,setRespond]=useState(false),[response,setResponse]=useState<'idle'|'sending'|'done'|'duplicate'|'error'>('idle');
@@ -60,7 +61,12 @@ export default function Marketplace({initialAudience='buyer'}:{initialAudience?:
  const [offerPrefill,setOfferPrefill]=useState<{size:number;price:number}|null>(null);
  // The phone menu closes with Escape (focus returns to its button) or a tap outside the header.
  useEffect(()=>{if(!menu)return;const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenu(false);menuButton.current?.focus();}};const onDown=(e:PointerEvent)=>{if(!headerRef.current?.contains(e.target as Node))setMenu(false);};document.addEventListener('keydown',onKey);document.addEventListener('pointerdown',onDown);return()=>{document.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',onDown);};},[menu]);
- useEffect(()=>{document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang;document.title=audience==='seller'?(lang==='ar'?'لاقي مشتري عقارك | belmazad.com':'Find your buyer | belmazad.com'):(lang==='ar'?'اطلب عقارك | belmazad.com':'Request a property | belmazad.com');},[lang,audience]);
+ useEffect(()=>{document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.lang=lang;const title=audience==='seller'?(lang==='ar'?'لاقي مشتري عقارك | belmazad.com':'Find your buyer | belmazad.com'):(lang==='ar'?'اطلب عقارك | belmazad.com':'Request a property | belmazad.com');document.title=title;
+  // Next.js streams the page's server title (Arabic) in after the page loads; put ours back whenever that happens
+  // during the first seconds (a saved English choice would otherwise keep an Arabic tab title).
+  const fix=new MutationObserver(()=>{if(document.title!==title)document.title=title;});
+  fix.observe(document.head,{subtree:true,childList:true,characterData:true});
+  const stop=setTimeout(()=>fix.disconnect(),4000);return ()=>{clearTimeout(stop);fix.disconnect();};},[lang,audience]);
  const switchAudience=(a:Audience)=>{setAudience(a);const url=new URL(window.location.href);if(a==='seller')url.searchParams.set('for','sellers');else url.searchParams.delete('for');url.hash='';window.history.replaceState(null,'',url);window.scrollTo({top:0});};
  const loadFeed=useCallback(()=>{fetchFeed().then(setFeed);},[]);
  useEffect(()=>{loadFeed();const timer=setInterval(loadFeed,FEED_REFRESH_MS);const onVisible=()=>{if(document.visibilityState==='visible')loadFeed();};document.addEventListener('visibilitychange',onVisible);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};},[loadFeed]);
