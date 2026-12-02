@@ -2,7 +2,7 @@
 import {env} from '@/src/env';
 import {hubspot} from '../hubspot/client';
 import {getWishlist,invalidateWishlist} from '../hubspot/feed';
-import {LISTING_PROPERTIES,toDemand,type WishlistContact} from '../hubspot/wishlist';
+import {LISTING_PROPERTIES,noteExcluded,toDemand,type WishlistContact} from '../hubspot/wishlist';
 import {createTeamCallTasks} from '../hubspot/sellerResponse';
 import {accountsByContact} from './accounts';
 import {labels,label} from '../content';
@@ -41,7 +41,7 @@ export async function listBuyers(){
    contactId:e.contact.id,ref:e.demand.id,hubspotUrl:contactUrl(e.contact.id),
    name:[person.firstname,person.lastname].filter(Boolean).join(' ')||'—',phone:person.phone||'',email:person.email||'',
    broker:p.user_type==='Broker'?{company:person.company||''}:null,fromWebsite:p.website_request_source==='website',account:accounts.get(e.contact.id)??null,
-   createdAt:p.createdate,status:e.status,warning:exclusion(e.contact)||(!e.publishable?'Note mentions broker, rent or lease':null),
+   createdAt:p.createdate,status:e.status,warning:exclusion(e.contact)||(noteExcluded(e.contact)?'Note mentions broker, rent or lease':null),
    comment:p.website_listing_comment||'',reviewedBy:p.website_listing_reviewed_by||'',reviewedAt:p.website_listing_reviewed_at||'',
    original:{type:[p.property_type,p.property_subtype].filter(Boolean).join(' / '),locations:[...new Set([p.preferred_locations,p.secondary_preferred_locations].filter(Boolean))].join(', '),budget:p.budget__maximum_||'',note:p.additional_requirments||'',userType:p.user_type||''},
    publicPost:e.demand,

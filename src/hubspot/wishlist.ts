@@ -92,11 +92,14 @@ export async function publicId(contactId:string,salt:string){
  return 'BM-'+[...new Uint8Array(digest).slice(0,4)].map(b=>b.toString(36).padStart(2,'0')).join('').toUpperCase().slice(0,7);
 }
 
+// Requests sent through the website are buy requests by design (brokers allowed, the note is written by the site,
+// e.g. "submitted by a broker"), so only the old HubSpot wishlist contacts go through the broker/rent note checks.
+export const noteExcluded=(c:WishlistContact)=>c.properties.website_request_source!=='website'&&!!c.properties.additional_requirments&&EXCLUDE_NOTE.test(normalise(c.properties.additional_requirments));
 export function isPublishable(c:WishlistContact){
- const p=c.properties;
- if(p.user_type==='Seller'||p.user_type==='Broker')return false;
+ const p=c.properties,website=p.website_request_source==='website';
+ if(p.user_type==='Seller'||(p.user_type==='Broker'&&!website))return false;
  if(p.budget__maximum_==='Rental')return false;
- if(p.additional_requirments&&EXCLUDE_NOTE.test(normalise(p.additional_requirments)))return false;
+ if(noteExcluded(c))return false;
  return !!(p.property_type||p.property_subtype);
 }
 
