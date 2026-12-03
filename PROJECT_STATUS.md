@@ -1,6 +1,6 @@
 # Project status — belmazad.com "Request a Property"
 
-Read this first when continuing work in a new conversation. Last updated: 25 November 2026.
+Read this first when continuing work in a new conversation. Last updated: 3 December 2026.
 Technical details for each feature are in `HANDOFF.md`; project rules are in `CLAUDE.md`.
 
 ## Working with the owner (preferences)
@@ -8,6 +8,8 @@ Technical details for each feature are in `HANDOFF.md`; project rules are in `CL
 - Explain things step by step and in plain language. The owner tests manually and shares screenshots.
 - Ask before creating anything in HubSpot (properties, pipelines, test records) or sending real test submissions.
 - Never print or repeat secrets (HubSpot key, admin password). Refer to `.env.local` by name only.
+- Commit and push straight to `main` (`git push origin HEAD:main`) after each finished, built piece.
+- Locally there is no database and no HubSpot/OpenAI key (demo mode). For account/admin tests, a throwaway Postgres (PGlite socket server in the session scratchpad on port 55432, plus a temporary `belmazad-dev-testdb` launch entry) was used and removed again; never leave that entry in `.claude/launch.json`.
 
 ## Where things are
 - Project folder: `N:\Belmazad\Otlob Aqarak`. It is the true version, from `belmazad-claude-code.zip` in the same folder. The older ChatGPT-handoff version is backed up in `N:\Belmazad\Otlob Aqarak (old version backup)`; don't work from it.
@@ -60,9 +62,13 @@ Technical details for each feature are in `HANDOFF.md`; project rules are in `CL
 | Mobile-first accounts: sign-up with name + mobile + password, e-mail optional; sign in with mobile or e-mail; e-mail editable in My account | Built 2 December 2026. Tested locally on a temporary database (sign-up without/with e-mail, duplicate mobile/e-mail, sign-in by mobile incl. Arabic digits and by e-mail, profile e-mail add/clear) |
 | Guest submissions: buyers and sellers can publish, send offers and "keep looking" with only name + mobile (account optional), bot trap + 5 per IP per hour, "Guest" labels in admin and HubSpot tasks | Built 1 December 2026 on the owner's request (forced sign-up made people leave). Tested locally: server checks with a fake HubSpot token (no real records), wizard and offer form in demo mode, Arabic, phone. Not yet tested end-to-end with real HubSpot |
 | Admin self sign-up: "Request team access" with a team code set by a supervisor; pending until a supervisor approves (always a normal admin) | Built 1 December 2026. Tested locally on a temporary database (closed/open sign-up, wrong code and lockout, pending sign-in blocked, approve, reject, log, phone layout). Owner: set a team code in Team → Team code and share it privately |
+| December 2026 changes (all pushed): seller-matching heading with live stat tiles; tighter FAQ; request titles name the place ("Land in 10th of Ramadan") with full areas underneath; seller size can be a range; "No fixed budget" and "Any size" options (form + chat); buyer chat "Review and post my request" button; whole governorates as buyer locations (all 27); School and Hotel types; language remembered across refreshes; admin keeps its tab (#buyers…) and Buyers view after a refresh; website broker requests no longer flagged as excluded | Built 1–3 December 2026, each tested locally (demo mode) and built. Chat behaviour (ranges, no budget/size, governorates, review button) still needs a try on the live site with the real AI |
+| Daily matching cron (`CRON_SECRET`) | Confirmed working on the live site 2 December 2026 (it created match tasks overnight) |
 | Buyer chat spend tracking: token counts per day (no message text), estimated cost, hard daily cap (`OPENAI_DAILY_BUDGET_USD`, default $5), admin "AI chat" tab | Built 25 November 2026 after the ~$200 OpenAI charge on 23 Nov (investigation: the chat is very unlikely to be the source). Typecheck and build pass. Needs `pnpm db:migrate` on Neon before the next deploy |
 
 ## Waiting on the owner
+0. Delete the leftover test records from the 1 December live guest test (owner said they'd do it): HubSpot contact "TEST Claude guest", its offer deal, 8 tasks (4 "[Match] Call buyer … and seller TEST Claude guest", 2 offer, 2 review BM-526E1T2); reject BM-526E1T2 in Admin → Buyers; mark the 2 test matches Not a fit in Admin → Matches.
+0a. Optional ideas offered, not yet requested: skip test submissions in matching; Sellers/Accounts remember their open item after refresh; fix the slow first load after each deploy (start-up migrations); Admin → Accounts buyer/seller labels.
 1. Test the broker option.
 1a. OpenAI charge of 23 Nov: check the receipt (ChatGPT subscription or API credit top-up?) and platform.openai.com → Usage for 22–23 Nov by model and API key; check Vercel → otlob-3qarak → Logs for `/api/buyer-assistant` from the owning account.
 2. Change `ADMIN_PASSWORD` in `.env.local`. The current one was visible in a screenshot. Then restart the dev server.
