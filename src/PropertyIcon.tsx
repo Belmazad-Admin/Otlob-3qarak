@@ -28,6 +28,10 @@ const ICONS:Record<string,Shape>={
   det:<g fill={WHITE}><rect x="16" y="27.5" width="16" height="2.3" rx="1.1"/><rect x="16" y="32" width="16" height="2.3" rx="1.1"/><rect x="16" y="36.5" width="16" height="2.3" rx="1.1"/></g>},
  factory:{back:<><rect x="31" y="9" width="7" height="22" rx="2"/><circle cx="38" cy="6" r="4.5"/></>,front:<path d="M5 25 L14 19 V25 L23 19 V25 L32 19 V25 H43 V39 a4 4 0 0 1 -4 4 H9 a4 4 0 0 1 -4 -4 Z"/>,
   det:<g fill={WHITE}><rect x="10" y="31" width="6" height="5" rx="1.5"/><rect x="19.5" y="31" width="6" height="5" rx="1.5"/><rect x="29" y="31" width="6" height="5" rx="1.5"/></g>},
+ school:{back:<><rect x="31.5" y="3" width="2.6" height="14" rx="1.3"/><path d="M34 3.5 L43 7 L34 10.5 Z"/></>,front:<path d="M5 23 L24 12 L43 23 V40 a3 3 0 0 1 -3 3 H8 a3 3 0 0 1 -3 -3 Z"/>,
+  det:<g fill={WHITE}><circle cx="24" cy="23.5" r="3.2"/><rect x="20" y="32" width="8" height="11" rx="2"/></g>},
+ hotel:{back:<rect x="9" y="4" width="30" height="11" rx="4"/>,front:<rect x="7" y="14" width="34" height="29" rx="5"/>,
+  det:<g fill={WHITE}><rect x="18" y="21" width="3.2" height="14" rx="1.2"/><rect x="26.8" y="21" width="3.2" height="14" rx="1.2"/><rect x="20" y="26.5" width="8" height="3" rx="1"/></g>},
  other:{back:<circle cx="30" cy="24" r="13"/>,front:<circle cx="18" cy="24" r="13"/>,
   det:<g fill={WHITE}><circle cx="12" cy="24" r="1.9"/><circle cx="18" cy="24" r="1.9"/><circle cx="24" cy="24" r="1.9"/></g>},
 };

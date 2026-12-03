@@ -35,12 +35,22 @@ async function api<T>(url:string,init?:RequestInit):Promise<T>{
 
 type Me={id:number;name:string;email:string;role:'admin'|'supervisor';mustChangePassword:boolean};
 type SessionInfo={configured:boolean;setup?:boolean;setupKey?:boolean;registration?:boolean;user:Me|null};
-type Tab='matches'|'buyers'|'sellers'|'accounts'|'ai'|'team'|'password';
+const TABS=['matches','buyers','sellers','accounts','ai','team','password'] as const;
+type Tab=typeof TABS[number];
+// Per-tab browser memory for this visit (survives a refresh, not a new tab): e.g. the buyer request being reviewed.
+function useSessionState<T>(key:string,initial:T){
+ const [v,setV]=useState<T>(()=>{if(typeof window==='undefined')return initial;try{const raw=sessionStorage.getItem(key);return raw==null?initial:JSON.parse(raw) as T;}catch{return initial;}});
+ useEffect(()=>{try{sessionStorage.setItem(key,JSON.stringify(v));}catch{}},[key,v]);
+ return [v,setV] as const;
+}
 
 export default function AdminApp(){
  const [me,setMe]=useState<SessionInfo|null>(null);
  // Matches (pairs to call) come first: they are the team's highest-priority work.
  const [tab,setTab]=useState<Tab>('matches');
+ // The open tab lives in the address (#buyers, #team…), so a refresh or a shared link reopens it.
+ useEffect(()=>{const h=window.location.hash.slice(1);if((TABS as readonly string[]).includes(h))setTab(h as Tab);},[]);
+ useEffect(()=>{const url=tab==='matches'?window.location.pathname+window.location.search:`#${tab}`;if(`${window.location.pathname}${window.location.search}${window.location.hash}`!==url&&!(tab==='matches'&&!window.location.hash))window.history.replaceState(null,'',url);},[tab]);
  const [newMatches,setNewMatches]=useState(0);const [pendingAdmins,setPendingAdmins]=useState(0);
  const [focusAccount,setFocusAccount]=useState<number|null>(null);
  const openAccount=useCallback((id:number)=>{setFocusAccount(id);setTab('accounts');},[]);
@@ -57,7 +67,7 @@ export default function AdminApp(){
   <header className="adm-top"><span className="adm-brand" role="img" aria-label="belmazad.com team admin"><BrandLogo lang="en"/> <small>team admin</small></span>
    <nav className="adm-tabs" aria-label="Sections">{tabs.map(([k,name,Icon])=><button key={k} aria-pressed={tab===k} className={`${k==='matches'?'adm-tab-matches':''}${tab===k?' on':''}`.trim()} onClick={()=>{if(k==='accounts')setFocusAccount(null);setTab(k);}}><Icon size={16}/>{name}{k==='matches'&&newMatches>0&&<span className="adm-tab-count" aria-label={`${newMatches} new`}>{newMatches}</span>}{k==='team'&&pendingAdmins>0&&<span className="adm-tab-count" aria-label={`${pendingAdmins} waiting for approval`}>{pendingAdmins}</span>}</button>)}</nav>
    <ThemeToggle label="Switch light and dark mode"/><span className="adm-user"><LockKeyhole size={14}/>{me.user.name}{supervisor&&<span className="badge supervisor">Supervisor</span>}<button className="adm-link" aria-pressed={tab==='password'} onClick={()=>setTab('password')}><KeyRound size={15}/>Password</button><button className="adm-link" onClick={()=>api('/api/admin/session',{method:'DELETE'}).then(check)}><LogOut size={15}/>Log out</button></span></header>
-  {tab==='matches'?<Matches onAuthLost={check} onCount={setNewMatches}/>:tab==='buyers'?<Buyers onAuthLost={check} openAccount={openAccount}/>:tab==='sellers'?<Sellers onAuthLost={check} openAccount={openAccount}/>:tab==='accounts'?<Accounts key={focusAccount??'all'} focus={focusAccount} onAuthLost={check}/>:tab==='team'&&supervisor?<Team me={me.user} onAuthLost={check} onPending={setPendingAdmins}/>:tab==='password'?<main className="adm-main"><Heading title="Your password" text="Change the password you use to sign in to the team admin."/><ChangePassword me={me.user} onDone={()=>setTab('matches')} onAuthLost={check}/></main>:<AiUsage onAuthLost={check}/>}
+  {tab==='matches'?<Matches onAuthLost={check} onCount={setNewMatches}/>:tab==='buyers'?<Buyers onAuthLost={check} openAccount={openAccount}/>:tab==='sellers'?<Sellers onAuthLost={check} openAccount={openAccount}/>:tab==='accounts'?<Accounts key={focusAccount??'all'} focus={focusAccount} onAuthLost={check}/>:tab==='team'&&supervisor?<Team me={me.user} onAuthLost={check} onPending={setPendingAdmins}/>:tab==='password'?<main className="adm-main"><Heading title="Your password" text="Change the password you use to sign in to the team admin."/><ChangePassword me={me.user} onDone={()=>setTab('matches')} onAuthLost={check}/></main>:tab==='ai'?<AiUsage onAuthLost={check}/>:<Matches onAuthLost={check} onCount={setNewMatches}/>}
  </div>;
 }
 
@@ -156,7 +166,7 @@ const AccountLink=({account,open,guest=false}:{account:AccountRef;open:(id:numbe
 
 function Buyers({onAuthLost,openAccount}:{onAuthLost:()=>void;openAccount:(id:number)=>void}){
  const [data,setData]=useState<{buyers:Buyer[];options:{locations:string[];features:string[]}}|null>(null);
- const [error,setError]=useState('');const [filter,setFilter]=useState<Status|'all'>('pending');const [query,setQuery]=useState('');const [selected,setSelected]=useState<string|null>(null);
+ const [error,setError]=useState('');const [filter,setFilter]=useSessionState<Status|'all'>('adm-buyers-filter','pending');const [query,setQuery]=useSessionState('adm-buyers-query','');const [selected,setSelected]=useSessionState<string|null>('adm-buyers-selected',null);
  const load=useCallback(()=>{api<{buyers:Buyer[];options:{locations:string[];features:string[]}}>('/api/admin/buyers').then(d=>{setData(d);setError('');}).catch(e=>{if((e as {status?:number}).status===401)onAuthLost();else setError('Could not load requests from HubSpot.');});},[onAuthLost]);
  useEffect(()=>{load();},[load]);
  const counts=useMemo(()=>{const c:Record<string,number>={all:0};for(const b of data?.buyers??[]){c[b.status]=(c[b.status]??0)+1;c.all++;}return c;},[data]);

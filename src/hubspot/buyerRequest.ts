@@ -11,8 +11,8 @@ import {buyerAreas,features,governorates,propertyTypes,validateStep,type Propert
 export const WEBSITE_SOURCE='website'; // value of the contact property website_request_source
 
 // Website values → the existing HubSpot wishlist fields the team already uses.
-const HS_TYPE:Record<string,string>={apartment:'Residential',villa:'Residential',chalet:'Residential',office:'Commercial',retail:'Commercial',commercial:'Commercial',building:'Commercial',land:'Land',factory:'Industrial',warehouse:'Industrial'};
-const HS_SUBTYPE:Record<string,string>={apartment:'Apartment',villa:'Villa',chalet:'Chalet',office:'Office Space',retail:'Retail',commercial:'Commercial',building:'Building',land:'Land Use',factory:'Factory',warehouse:'Warehouse',other:'Other'};
+const HS_TYPE:Record<string,string>={apartment:'Residential',villa:'Residential',chalet:'Residential',office:'Commercial',retail:'Commercial',commercial:'Commercial',building:'Commercial',school:'Commercial',hotel:'Commercial',land:'Land',factory:'Industrial',warehouse:'Industrial'};
+const HS_SUBTYPE:Record<string,string>={apartment:'Apartment',villa:'Villa',chalet:'Chalet',office:'Office Space',retail:'Retail',commercial:'Commercial',building:'Building',school:'Special Purpose',hotel:'Hotel',land:'Land Use',factory:'Factory',warehouse:'Warehouse',other:'Other'};
 // HubSpot preferred_locations values (all 27 governorates), keyed like our gov_ keys without the prefix.
 const HS_GOV_VALUES=['Alexandria','Assiut','Aswan','Beheira','Beni Suef','Cairo','Dakahlia','Damietta','Fayoum','Gharbiya','Giza','Ismailia','Kafr Al sheikh','Luxor','Matrouh','Menofia','Minya','New Valley','North Sinai','Port Said','Qaliubiya','Qena','Red Sea','Sharkia','Sohag','South Sinai','Suez'];
 const HS_GOVERNORATE:Record<string,string>=Object.fromEntries(HS_GOV_VALUES.map(v=>[v.toLowerCase().replace(/[^a-z]/g,''),v]));

@@ -50,7 +50,7 @@ export const sellerCopy:Record<Lang,Partial<typeof content.ar>> = {
  }
 };
 export const labels = {
- apartment:['شقة','Apartment'],villa:['فيلا / تاون هاوس','Villa / Townhouse'],chalet:['شاليه','Chalet'],office:['مكتب','Office'],retail:['محل','Retail'],land:['أرض','Land'],building:['مبنى كامل','Building'],warehouse:['مخزن','Warehouse'],commercial:['عقار تجاري','Commercial property'],other:['أخرى','Other'],
+ apartment:['شقة','Apartment'],villa:['فيلا / تاون هاوس','Villa / Townhouse'],chalet:['شاليه','Chalet'],office:['مكتب','Office'],retail:['محل','Retail'],land:['أرض','Land'],building:['مبنى كامل','Building'],warehouse:['مخزن','Warehouse'],commercial:['عقار تجاري','Commercial property'],school:['مدرسة','School'],hotel:['فندق','Hotel'],other:['أخرى','Other'],
  zayed:['الجيزة · الشيخ زايد','Giza · Sheikh Zayed'],newcairo:['القاهرة · القاهرة الجديدة','Cairo · New Cairo'],october:['الجيزة · ٦ أكتوبر','Giza · 6th of October'],maadi:['القاهرة · المعادي','Cairo · Maadi'],heliopolis:['القاهرة · مصر الجديدة','Cairo · Heliopolis'],alex:['الإسكندرية · سموحة','Alexandria · Smouha'],coast:['مطروح · الساحل الشمالي','Matrouh · North Coast'],capital:['القاهرة · العاصمة الإدارية','Cairo · New Capital'],
  finished:['تشطيب كامل','Fully finished'],sea:['إطلالة بحر','Sea view'],parking:['جراج','Parking'],compound:['داخل كمبوند','In a compound'],ready:['استلام فوري','Ready to move'],installments:['خطة سداد','Payment plan'],corner:['ناصية','Corner plot'],road:['شارع رئيسي','Main road'],license:['ترخيص تجاري','Commercial license'],garden:['حديقة','Garden'],
  factory:['مصنع','Factory'],

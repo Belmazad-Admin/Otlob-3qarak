@@ -1,4 +1,4 @@
-export const propertyTypes=['apartment','villa','chalet','office','retail','land','building','warehouse','factory','commercial','other'];
+export const propertyTypes=['apartment','villa','chalet','office','retail','land','building','warehouse','factory','commercial','school','hotel','other'];
 export const areas=['zayed','newcairo','october','maadi','heliopolis','alex','coast','capital','gamalon','nasrcity','dokki','tenthramadan'];
 // Whole governorates a buyer can ask for ("anywhere in Cairo"), most asked first; every one exists in HubSpot's
 // preferred_locations. Sellers still pick a city or area (`areas`).
@@ -10,7 +10,7 @@ export const governorates:Record<string,string>={zayed:'giza',october:'giza',gam
 export const locationMatches=(wanted:string[],location:string)=>wanted.includes(location)||wanted.includes('gov_'+governorates[location])||(location==='gamalon'&&wanted.includes('october'));
 export const residential=['apartment','villa','chalet'];
 // Property types grouped into three categories (wizard chips, photo tiles, colour edges and icons).
-export const TYPE_GROUPS=[['groupHome',['apartment','villa','chalet']],['groupBusiness',['office','retail','commercial','building']],['groupLand',['land','warehouse','factory','other']]] as const;
+export const TYPE_GROUPS=[['groupHome',['apartment','villa','chalet']],['groupBusiness',['office','retail','commercial','building','school','hotel']],['groupLand',['land','warehouse','factory','other']]] as const;
 export type TypeGroup=typeof TYPE_GROUPS[number][0];
 // Category of a property type (groupHome, groupBusiness or groupLand).
 export const catOf=(type:string):TypeGroup=>TYPE_GROUPS.find(([,types])=>(types as readonly string[]).includes(type))?.[0]??'groupLand';
