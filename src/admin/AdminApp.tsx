@@ -251,7 +251,7 @@ function PublicCard({d,lang}:{d:Demand;lang:'ar'|'en'}){
 
 function Sellers({onAuthLost,openAccount}:{onAuthLost:()=>void;openAccount:(id:number)=>void}){
  const [data,setData]=useState<{ready:boolean;stages:Stage[];offers:Offer[]}|null>(null);const [error,setError]=useState('');
- const [stage,setStage]=useState<string>('all');const [kind,setKind]=useState<'all'|'offer'|'keep_looking'>('all');const [selected,setSelected]=useState<string|null>(null);
+ const [stage,setStage]=useSessionState<string>('adm-sellers-stage','all');const [kind,setKind]=useSessionState<'all'|'offer'|'keep_looking'>('adm-sellers-kind','all');const [selected,setSelected]=useSessionState<string|null>('adm-sellers-selected',null);
  const load=useCallback(()=>{api<{ready:boolean;stages:Stage[];offers:Offer[]}>('/api/admin/sellers').then(d=>{setData(d);setError('');}).catch(e=>{if((e as {status?:number}).status===401)onAuthLost();else setError('Could not load offers from HubSpot.');});},[onAuthLost]);
  useEffect(()=>{load();},[load]);
  if(data&&!data.ready)return <main className="adm-main"><div className="adm-card adm-placeholder"><p>The <strong>Website seller offers</strong> pipeline doesn’t exist in HubSpot yet. Once the HubSpot key has the extra permissions, run <code>node scripts/hubspot-setup.mjs</code>.</p></div></main>;
@@ -306,7 +306,9 @@ const plural=(n:number,word:string)=>`${n} ${word}${n===1?'':'s'}`;
 
 function Accounts({focus,onAuthLost}:{focus:number|null;onAuthLost:()=>void}){
  const [accounts,setAccounts]=useState<Account[]|null>(null);const [error,setError]=useState('');
- const [filter,setFilter]=useState<'all'|'brokers'|'requests'|'offers'|'disabled'>('all');const [query,setQuery]=useState('');const [selected,setSelected]=useState<number|null>(focus);
+ const [filter,setFilter]=useSessionState<'all'|'brokers'|'requests'|'offers'|'disabled'>('adm-accounts-filter','all');const [query,setQuery]=useSessionState('adm-accounts-query','');const [selected,setSelected]=useSessionState<number|null>('adm-accounts-selected',focus);
+ // "Open account" from a request or offer shows that account, with the filters cleared so it is also in the list.
+ useEffect(()=>{if(focus!=null){setSelected(focus);setFilter('all');setQuery('');}},[focus,setSelected,setFilter,setQuery]);
  const load=useCallback(()=>{api<{accounts:Account[]}>('/api/admin/accounts').then(d=>{setAccounts(d.accounts);setError('');}).catch(e=>{if((e as {status?:number}).status===401)onAuthLost();else setError('Could not load accounts.');});},[onAuthLost]);
  useEffect(()=>{load();},[load]);
  const match:Record<typeof filter,(a:Account)=>boolean>={all:()=>true,brokers:a=>a.broker,requests:a=>a.requests>0,offers:a=>a.offers>0,disabled:a=>a.disabled};
