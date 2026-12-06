@@ -404,7 +404,7 @@ function AiUsage({onAuthLost}:{onAuthLost:()=>void}){
 type MatchStatus='new'|'called_buyer'|'called_seller'|'done'|'not_fit';
 type MatchRow={id:number;status:MatchStatus;score:number;reasons:string[];aiReason:string|null;aiConfidence:string|null;notes:string;handledBy:string;hubspotTask:boolean;createdAt:number;updatedAt:number;
  snapshot:{buyer:{name:string;phone:string;ref:string;type:string;locations:string[];sizeMin:number;sizeMax:number;url:string};seller:{name:string;phone:string;kind:'offer'|'keep_looking';type:string;locations:string[];size:number;price:number;stage:string;dealUrl:string;url:string}}|null};
-type RunResult={buyers:number;sellers:number;candidates:number;created:number;skippedByAi:number;tasks:number;busy?:boolean};
+type RunResult={buyers:number;sellers:number;candidates:number;created:number;skippedByAi:number;skippedTests?:number;tasks:number;busy?:boolean};
 const MATCH_STATUS:Record<MatchStatus,string>={new:'New',called_buyer:'Called buyer',called_seller:'Called seller',done:'Done',not_fit:'Not a fit'};
 const sizeRange=(a:number,b:number)=>!a&&!b?'size not given':a===b||!b?`${a.toLocaleString('en-US')} m²`:`${(a||b).toLocaleString('en-US')}–${b.toLocaleString('en-US')} m²`;
 
@@ -426,7 +426,7 @@ function Matches({onAuthLost,onCount}:{onAuthLost:()=>void;onCount:(n:number)=>v
   <div className="adm-bar"><div className="adm-chips">{([['open','Open'],['new','New'],['called_buyer','Called buyer'],['called_seller','Called seller'],['done','Done'],['not_fit','Not a fit'],['all','All']] as const).map(([k,name])=><button key={k} aria-pressed={filter===k} className={`chip ${filter===k?'on':''}`} onClick={()=>setFilter(k)}>{name} <b>{counts[k]??0}</b></button>)}</div>
    <button className="adm-btn primary" onClick={run} disabled={running}><Handshake size={16}/>{running?'Looking for matches…':'Find matches now'}</button>
    <button className="adm-btn" onClick={load}><RefreshCw size={15}/>Refresh</button></div>
-  {ran&&<p className="adm-ok" role="status">{ran.busy?'The matcher is already running; refresh in a minute.':`${ran.created} new match${ran.created===1?'':'es'} · checked ${ran.buyers} buyer requests and ${ran.sellers} seller offers${ran.skippedByAi?` · ${ran.skippedByAi} set aside by the AI check`:''}${ran.created?` · ${ran.tasks} HubSpot task${ran.tasks===1?'':'s'}`:''}.`}</p>}
+  {ran&&<p className="adm-ok" role="status">{ran.busy?'The matcher is already running; refresh in a minute.':`${ran.created} new match${ran.created===1?'':'es'} · checked ${ran.buyers} buyer requests and ${ran.sellers} seller offers${ran.skippedByAi?` · ${ran.skippedByAi} set aside by the AI check`:''}${ran.skippedTests?` · ${ran.skippedTests} test submission${ran.skippedTests===1?'':'s'} skipped`:''}${ran.created?` · ${ran.tasks} HubSpot task${ran.tasks===1?'':'s'}`:''}.`}</p>}
   {error&&<p className="adm-error" role="alert">{error}</p>}
   {!rows?<p className="adm-empty">Loading matches…</p>:!list.length?<div className="adm-card adm-placeholder"><Handshake size={26}/><p>{rows.length?'Nothing here.':'No matches yet. Click “Find matches now”, or wait for the daily run.'}</p></div>:
    <ul className="adm-matches">{list.map(r=><MatchCard key={r.id+r.status+r.updatedAt} r={r} onChanged={load} onAuthLost={onAuthLost}/>)}</ul>}

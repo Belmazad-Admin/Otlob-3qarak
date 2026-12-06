@@ -16,6 +16,12 @@ export const NEARBY:string[][]=[
  ['sahlhasheesh','somabay','makadi'],
 ];
 export const MIN_SCORE=60;
+
+// Test submissions are left out of matching so they never create call tasks. A buyer or seller counts as a test when
+// their name contains the word "test", "تجربة"/"تجربه" or "اختبار" on its own (any case): "TEST Ahmed" and "Test1" do,
+// "Testa" does not.
+const TEST_NAME=/(^|[^\p{L}])(test|تجربة|تجربه|اختبار)(?=[^\p{L}]|$)/iu;
+export const isTestName=(name:string|null|undefined)=>!!name&&TEST_NAME.test(name);
 const SIZE_TOLERANCE=0.3;
 
 const groupOf=(type:string)=>TYPE_GROUPS.find(([,types])=>(types as readonly string[]).includes(type))?.[0];
