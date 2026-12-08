@@ -5,3 +5,9 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+# Security fixes for packages that Next.js pulls in (build-time helpers), until Next ships them itself.
+overrides:
+  browserslist: ^4.28.7
+  source-map-js: ^1.2.2
+  "@babel/core": ^7.29.6
+  baseline-browser-mapping: ^2.11.0
