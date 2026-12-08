@@ -17,11 +17,12 @@ param(
   [ValidateSet('vault', 'all')]
   [string]$Stage = 'all',
   [string]$ResourceGroup = 'Matchmaking_belmazad',
-  # Database size and zone (only needed if Azure reports "SkuNotAvailable"): e.g. -PostgresZone 1, or
-  # -PostgresSku Standard_B2ats_v2. Once the database exists, keep using the same values.
+  # Database size and zone. Zone 2 by default: on 25 Nov 2026 Azure refused B1ms in zone 1 ("SKU not supported")
+  # and accepted it in zone 2. Other choices: -PostgresZone 3, or -PostgresSku Standard_B2ats_v2.
+  # Once the database exists, its own size and zone are kept.
   [string]$PostgresSku = 'Standard_B1ms',
   [ValidateSet('', '1', '2', '3')]
-  [string]$PostgresZone = '',
+  [string]$PostgresZone = '2',
   [switch]$WhatIf
 )
 $ErrorActionPreference = 'Stop'

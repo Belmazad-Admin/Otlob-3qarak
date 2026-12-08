@@ -134,8 +134,10 @@ resource deployPushesImages 'Microsoft.Authorization/roleAssignments@2022-04-01'
 }
 
 // ---------- PostgreSQL ----------
+// Named psql-… (not pg-…): the first attempt on 25 Nov 2026 failed half-way and left the name pg-belmazad-c5et7f
+// reserved by Azure, so that name can't be used again.
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
-  name: 'pg-${name}-${suffix}'
+  name: 'psql-${name}-${suffix}'
   location: location
   sku: { name: postgresSku, tier: 'Burstable' }
   properties: union({
