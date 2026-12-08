@@ -27,7 +27,9 @@ param location string = resourceGroup().location
 param name string = 'belmazad'
 
 @description('GitHub repository (owner/name) allowed to deploy, and the branch.')
-param githubRepo string = 'Belmazad-Admin/Otlob-3qarak'
+// GitHub now names the repository with its permanent owner and repository ID numbers in the sign-in token
+// (owner@id/repo@id), not the plain name. The IDs never change, even if the repo or account is renamed.
+param githubRepo string = 'Belmazad-Admin@337645941/Otlob-3qarak@1404196518'
 param githubBranch string = 'main'
 
 @description('Container image to run. The first deploy uses Microsoft\'s public sample (listens on port 80) because the registry is still empty; GitHub Actions then switches to the real image.')
