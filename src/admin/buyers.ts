@@ -2,7 +2,7 @@
 import {env} from '@/src/env';
 import {hubspot} from '../hubspot/client';
 import {getWishlist,invalidateWishlist} from '../hubspot/feed';
-import {LISTING_PROPERTIES,noteExcluded,toDemand,type WishlistContact} from '../hubspot/wishlist';
+import {cleanPublicNote,LISTING_PROPERTIES,noteExcluded,PUBLIC_NOTE_MAX,toDemand,type WishlistContact} from '../hubspot/wishlist';
 import {createTeamCallTasks} from '../hubspot/sellerResponse';
 import {accountsByContact} from './accounts';
 import {labels,label} from '../content';
@@ -44,14 +44,15 @@ export async function listBuyers(){
    createdAt:p.createdate,status:e.status,warning:exclusion(e.contact)||(noteExcluded(e.contact)?'Note mentions broker, rent or lease':null),
    comment:p.website_listing_comment||'',reviewedBy:p.website_listing_reviewed_by||'',reviewedAt:p.website_listing_reviewed_at||'',
    original:{type:[p.property_type,p.property_subtype].filter(Boolean).join(' / '),locations:[...new Set([p.preferred_locations,p.secondary_preferred_locations].filter(Boolean))].join(', '),budget:p.budget__maximum_||'',note:p.additional_requirments||'',userType:p.user_type||''},
-   publicPost:e.demand,
+   publicPost:e.demand,publicNote:p.website_public_note||'',
    automatic:await toDemand(stripOverrides(e.contact),salt),
-   edited:LISTING_PROPERTIES.some(k=>k.startsWith('website_public_')&&!!p[k])};
+   edited:LISTING_PROPERTIES.some(k=>k.startsWith('website_public_')&&k!=='website_public_note'&&!!p[k])};
  }));
 }
 
 export type PublicFields={type:string;locations:string[];sizeMin:number|null;sizeMax:number|null;budgetMin:number|null;budgetMax:number|null;features:string[]};
-export type BuyerAction={action:'save'|'approve'|'reject'|'changes';comment?:string;publicFields?:PublicFields|null};
+// publicNote: the description shown on the post; kept apart from publicFields so 'reset to automatic' never erases it.
+export type BuyerAction={action:'save'|'approve'|'reject'|'changes';comment?:string;publicFields?:PublicFields|null;publicNote?:string};
 export class ActionError extends Error{}
 
 function checkPublic(f:PublicFields){
@@ -69,8 +70,9 @@ export async function actOnBuyer(contactId:string,input:BuyerAction,reviewer:str
  const comment=(input.comment??'').trim().slice(0,2000);
  if((input.action==='reject'||input.action==='changes')&&comment.length<3)throw new ActionError('comment');
  const props:Record<string,string>={};
- if(input.publicFields===null)for(const k of LISTING_PROPERTIES)if(k.startsWith('website_public_'))props[k]='';
+ if(input.publicFields===null)for(const k of LISTING_PROPERTIES)if(k.startsWith('website_public_')&&k!=='website_public_note')props[k]='';
  if(input.publicFields){const f=input.publicFields;checkPublic(f);Object.assign(props,{website_public_type:f.type,website_public_locations:f.locations.join(';'),website_public_features:f.features.join(';'),website_public_size_min:numberProp(f.sizeMin),website_public_size_max:numberProp(f.sizeMax),website_public_budget_min:numberProp(f.budgetMin),website_public_budget_max:numberProp(f.budgetMax)});}
+ if(typeof input.publicNote==='string')props.website_public_note=cleanPublicNote(input.publicNote.slice(0,PUBLIC_NOTE_MAX*2));
  if(input.action!=='save')Object.assign(props,{website_listing_status:{approve:'approved',reject:'rejected',changes:'changes_requested'}[input.action],website_listing_comment:comment,website_listing_reviewed_by:reviewer,website_listing_reviewed_at:new Date().toISOString()});
  if(Object.keys(props).length)await hubspot(`/crm/v3/objects/contacts/${contactId}`,{method:'PATCH',body:{properties:props}});
  if(input.action==='changes'){

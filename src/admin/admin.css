@@ -34,6 +34,7 @@
 .adm-preview{background:var(--surface);border-radius:12px;padding:12px}.adm-preview-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:8px}.adm-preview .demand-card{margin:0}
 .adm-preview [lang=ar]{font-family:var(--font-arabic)}
 .adm-comment{display:grid;gap:5px;font-size:13px;font-weight:500}.adm-comment small{font-weight:400;color:var(--muted)}
+.adm-field-note small{font-weight:400;color:var(--muted)}.adm-field-note textarea{resize:vertical;font:inherit;font-weight:400}
 .adm-actions{display:flex;flex-wrap:wrap;gap:8px}
 .adm-warn{background:var(--soft-orange);color:var(--error);border-radius:10px;padding:9px 12px;font-size:13px}
 .adm-error{color:var(--error);background:var(--soft-orange);padding:8px 12px;border-radius:8px;font-size:13px}.adm-ok{color:var(--green);background:var(--surface);padding:8px 12px;border-radius:8px;font-size:13px}
@@ -102,7 +103,7 @@
 .adm-detail-head+h3,.adm-warn+h3{border-top:0;padding-top:0}
 .adm-private{border-radius:var(--radius-sm);padding:14px 16px}
 .adm-private dt{text-transform:uppercase;letter-spacing:.04em;font-weight:600}
-.adm-editor input,.adm-editor select,.adm-comment textarea,.adm-comment select,.adm-field input,.adm-login input{border-radius:var(--radius-sm)}
+.adm-editor input,.adm-editor select,.adm-editor textarea,.adm-comment textarea,.adm-comment select,.adm-field input,.adm-login input{border-radius:var(--radius-sm)}
 /* The decision buttons stay in view at the bottom of the panel while scrolling a long request. */
 .adm-sticky{position:sticky;bottom:0;z-index:2;margin:4px -24px -24px;padding:14px 24px;background:var(--white);border-top:1px solid var(--line);border-radius:0 0 var(--radius-md) var(--radius-md)}
 .adm-table-wrap{border-radius:var(--radius-md)}

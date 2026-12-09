@@ -14,7 +14,7 @@ import {scrollBehavior} from '../motion';
 type Status='pending'|'approved'|'changes_requested'|'rejected';
 type AccountRef={id:number;email:string}|null; // the website account behind a HubSpot contact, if any
 type Buyer={contactId:string;ref:string;hubspotUrl:string;name:string;phone:string;email:string;broker:{company:string}|null;fromWebsite:boolean;account:AccountRef;createdAt?:string|null;status:Status;warning:string|null;comment:string;reviewedBy:string;reviewedAt:string;
- original:{type:string;locations:string;budget:string;note:string;userType:string};publicPost:Demand;automatic:Demand;edited:boolean};
+ original:{type:string;locations:string;budget:string;note:string;userType:string};publicPost:Demand;publicNote:string;automatic:Demand;edited:boolean};
 type Stage={id:string;label:string;closed:boolean};
 type Offer={id:string;hubspotUrl:string;kind:'offer'|'keep_looking';createdAt?:string|null;stageId?:string|null;stage?:string|null;seller:{id:string;url:string;name:string;phone:string;account:AccountRef};buyer:{id:string;url:string;name:string}|null;
  request:{ref:string;summary:string}|null;property:string;area:number;price:number;details:string;notes:string;brokerCompany:string};
@@ -190,14 +190,15 @@ function BuyerDetail({b,options,onChanged,onAuthLost,openAccount,onBack}:{b:Buye
  const [f,setF]=useState<Fields>(fieldsOf(b.publicPost));const [dirty,setDirty]=useState(false);const [comment,setComment]=useState('');
  const [busy,setBusy]=useState('');const [msg,setMsg]=useState<{ok:boolean;text:string}|null>(null);const [lang,setLang]=useState<'ar'|'en'>('ar');const [locQuery,setLocQuery]=useState('');
  const set=(p:Partial<Fields>)=>{setF(v=>({...v,...p}));setDirty(true);};
- const preview:Demand={...b.publicPost,type:f.type,locations:f.locations,features:f.features,sizeMin:f.sizeMin??f.sizeMax??0,sizeMax:f.sizeMax??f.sizeMin??0,
+ const [note,setNote]=useState(b.publicNote);const [noteDirty,setNoteDirty]=useState(false);
+ const preview:Demand={...b.publicPost,note:noteDirty?note.trim():b.publicPost.note,type:f.type,locations:f.locations,features:f.features,sizeMin:f.sizeMin??f.sizeMax??0,sizeMax:f.sizeMax??f.sizeMin??0,
   ...(f.budgetMin!=null||f.budgetMax!=null?{min:f.budgetMin??f.budgetMax??0,max:f.budgetMax??f.budgetMin??0,approx:true}:{})};
  async function act(action:'save'|'approve'|'reject'|'changes',reset=false){
   if((action==='reject'||action==='changes')&&comment.trim().length<3){setMsg({ok:false,text:action==='reject'?'Write the reason for rejecting.':'Write what the buyer should change.'});return;}
   if(!f.locations.length){setMsg({ok:false,text:'Choose at least one location.'});return;}
   setBusy(action);setMsg(null);
-  try{await api(`/api/admin/buyers/${b.contactId}`,{method:'POST',body:JSON.stringify({action,comment,publicFields:reset?null:dirty?f:undefined})});
-   setMsg({ok:true,text:{save:'Saved.',approve:'Approved. The post appears on the website within a minute.',reject:'Rejected. The post is hidden.',changes:'Changes requested. The post is hidden and a call task was created for Khadija.'}[action]});setDirty(false);onChanged();}
+  try{await api(`/api/admin/buyers/${b.contactId}`,{method:'POST',body:JSON.stringify({action,comment,publicFields:reset?null:dirty?f:undefined,publicNote:noteDirty?note:undefined})});
+   setMsg({ok:true,text:{save:'Saved.',approve:'Approved. The post appears on the website within a minute.',reject:'Rejected. The post is hidden.',changes:'Changes requested. The post is hidden and a call task was created for Khadija.'}[action]});setDirty(false);setNoteDirty(false);onChanged();}
   catch(e){if((e as {status?:number}).status===401)onAuthLost();else setMsg({ok:false,text:'Could not save to HubSpot. Try again.'});}
   finally{setBusy('');}
  }
@@ -223,6 +224,7 @@ function BuyerDetail({b,options,onChanged,onAuthLost,openAccount,onBack}:{b:Buye
    <div className="pair"><label>Budget min (EGP)<input type="number" min="0" step="100000" value={f.budgetMin??''} onChange={e=>set({budgetMin:e.target.value===''?null:Number(e.target.value)})}/></label><label>Budget max (EGP)<input type="number" min="0" step="100000" value={f.budgetMax??''} onChange={e=>set({budgetMax:e.target.value===''?null:Number(e.target.value)})}/></label></div>
    {b.publicPost.band&&<p className="adm-hint">HubSpot budget range: {en(b.publicPost.band)}. Leave the budget empty to show the range.</p>}
    <div className="adm-field"><span>Requirements</span><div className="adm-toggles">{options.features.map(k=><button key={k} aria-pressed={f.features.includes(k)} className={f.features.includes(k)?'on':''} onClick={()=>set({features:toggle(f.features,k)})}>{en(k)}</button>)}</div></div>
+   <label className="adm-field-note">Description <small>(the buyer’s own words, shown on the post; phone numbers, e-mails and links are removed automatically)</small><textarea rows={4} maxLength={700} value={note} onChange={e=>{setNote(e.target.value);setNoteDirty(true);}} placeholder="No description"/></label>
    {b.edited&&<button className="adm-link" onClick={()=>act('save',true)} disabled={!!busy}><RotateCcw size={14}/>Reset to automatic values</button>}
   </div>
   <div className="adm-preview"><div className="adm-preview-head"><span>Preview</span><button className="adm-link" onClick={()=>setLang(lang==='ar'?'en':'ar')}>{lang==='ar'?'English':'العربية'}</button></div><PublicCard d={preview} lang={lang}/></div>
@@ -234,7 +236,7 @@ function BuyerDetail({b,options,onChanged,onAuthLost,openAccount,onBack}:{b:Buye
    <button className="adm-btn approve" disabled={!!busy} onClick={()=>act('approve')}><Check size={16}/>{busy==='approve'?'Approving…':'Approve and publish'}</button>
    <button className="adm-btn" disabled={!!busy} onClick={()=>act('changes')}><MessageSquare size={16}/>{busy==='changes'?'Sending…':'Request changes'}</button>
    <button className="adm-btn reject" disabled={!!busy} onClick={()=>act('reject')}><X size={16}/>{busy==='reject'?'Rejecting…':'Reject'}</button>
-   {dirty&&<button className="adm-btn" disabled={!!busy} onClick={()=>act('save')}><Save size={16}/>{busy==='save'?'Saving…':'Save edits only'}</button>}
+   {(dirty||noteDirty)&&<button className="adm-btn" disabled={!!busy} onClick={()=>act('save')}><Save size={16}/>{busy==='save'?'Saving…':'Save edits only'}</button>}
   </div></section>;
 }
 
@@ -245,6 +247,7 @@ function PublicCard({d,lang}:{d:Demand;lang:'ar'|'en'}){
  const size=!d.sizeMin?t.ns:d.sizeMin===d.sizeMax?num(d.sizeMin):`${num(d.sizeMin)}–${num(d.sizeMax)}`;
  const budget=d.approx?(d.min===d.max?`${t.around} ${m(d.min)}`:`${m(d.min)}–${m(d.max)}`):d.band==='band_open'?t.open:!d.max?`${t.above} ${m(d.min)}`:!d.min&&d.band?`${t.upTo} ${m(d.max)}`:d.min===d.max?m(d.min):`${m(d.min)}–${m(d.max)}`;
  return <article className="demand-card" dir={lang==='ar'?'rtl':'ltr'} lang={lang}><div className="post-head"><PropertyIcon type={d.type} size={48} className="post-icon"/><div><span className="wanted">{t.wanted}</span><h3>{requestTitle(d,lang)}</h3><p className="post-places">{requestPlaces(d.locations,lang)}</p><span className="post-when"><bdi>{d.id}</bdi></span></div></div>
+  {d.note&&<p className="post-note full" dir="auto">{d.note}</p>}
   <div className="post-stats"><div><span>{t.size}</span>{d.sizeMin?<strong dir="ltr">{size} <small>{t.sqm}</small></strong>:<span className="value-missing">{t.ns}</span>}</div><div><span>{t.budget}</span>{d.band==='band_open'?<span className="value-missing">{t.open}</span>:<strong>{budget} <small>{t.million}</small></strong>}{d.approx&&d.band&&<small className="budget-band">{t.range}: {l(d.band)}</small>}</div></div>
   {!!d.features.length&&<div className="chips">{d.features.map(x=><span key={x}>{l(x)}</span>)}</div>}</article>;
 }

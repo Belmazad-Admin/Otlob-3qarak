@@ -34,7 +34,8 @@ const PROPERTIES=[
  {name:'website_public_size_max',label:'Website public area max (m²)',type:'number',fieldType:'number',description:'Maximum area shown on the public post.'},
  {name:'website_public_budget_min',label:'Website public budget min (EGP)',type:'number',fieldType:'number',description:'Minimum budget shown on the public post.'},
  {name:'website_public_budget_max',label:'Website public budget max (EGP)',type:'number',fieldType:'number',description:'Maximum budget shown on the public post.'},
- {name:'website_public_features',label:'Website public requirements',type:'enumeration',fieldType:'checkbox',description:'Requirement chips shown on the public post (overrides automatic parsing).',options:options(featureKeys)}];
+ {name:'website_public_features',label:'Website public requirements',type:'enumeration',fieldType:'checkbox',description:'Requirement chips shown on the public post (overrides automatic parsing).',options:options(featureKeys)},
+ {name:'website_public_note',label:'Website public description',type:'string',fieldType:'textarea',description:'The buyer\'s own description shown on the public post, checked by the team before approval. Phone numbers, e-mails and links are removed before it is shown.'}];
 const PIPELINE={label:'Website seller offers',displayOrder:99,stages:[
  {label:'New offer',displayOrder:0,metadata:{probability:'0.1'}},{label:'Contacted',displayOrder:1,metadata:{probability:'0.2'}},{label:'Viewing',displayOrder:2,metadata:{probability:'0.4'}},
  {label:'Negotiating',displayOrder:3,metadata:{probability:'0.6'}},{label:'Won',displayOrder:4,metadata:{probability:'1.0'}},{label:'Rejected',displayOrder:5,metadata:{probability:'0.0'}}]};

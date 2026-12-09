@@ -744,3 +744,10 @@ html[lang=ar] .ai-top .ai-heading h2{line-height:1.4}
 /* Location step: whole governorates, then cities and areas (December 2026) */
 .area-options .area-group{grid-column:1/-1;margin:6px 0 -2px;font-size:12px;font-weight:600;color:var(--muted);text-transform:none}
 .area-options .area-group:first-child{margin-top:0}
+
+/* Buyer's own description (December 2026): two lines on feed cards, the full text in "View request". */
+.demand-card .post-note{white-space:pre-line;overflow-wrap:anywhere}
+.demand-card .post-note.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;margin-block:0}
+.demand-card .post-note.full{margin:0;padding:12px 14px;border-radius:var(--radius-sm);background:var(--surface)}
+.demand-card .post-note.full p{margin:0;max-height:16em;overflow-y:auto}
+.post-note-label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:2px}

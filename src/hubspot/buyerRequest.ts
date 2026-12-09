@@ -3,7 +3,7 @@
 import {env} from '@/src/env';
 import {hubspot} from './client';
 import {invalidateWishlist} from './feed';
-import {publicId} from './wishlist';
+import {cleanPublicNote,publicId} from './wishlist';
 import {brokerFields,brokerLine,createTeamCallTasks,egyptianMobile,findOrCreateContact,InputError,taskTag} from './sellerResponse';
 import {label} from '../content';
 import {buyerAreas,features,governorates,propertyTypes,validateStep,type PropertyRequest} from '../data';
@@ -55,7 +55,9 @@ export async function submitBuyerRequest(r:PropertyRequest,email?:string,account
   website_listing_status:'pending',website_listing_comment:'',website_listing_reviewed_by:'',website_listing_reviewed_at:'',
   // The buyer's exact choices become the public post (the team can still edit it in the admin).
   website_public_type:r.type,website_public_locations:r.locations.join(';'),website_public_features:r.features.join(';'),
-  website_public_size_min:r.noSize?'':String(r.sizeMin),website_public_size_max:r.noSize?'':String(r.sizeMax),website_public_budget_min:r.noBudget?'':String(r.budgetMin),website_public_budget_max:r.noBudget?'':String(r.budgetMax)};
+  website_public_size_min:r.noSize?'':String(r.sizeMin),website_public_size_max:r.noSize?'':String(r.sizeMax),website_public_budget_min:r.noBudget?'':String(r.budgetMin),website_public_budget_max:r.noBudget?'':String(r.budgetMax),
+  // The buyer's own description ("Additional requirements"), without contact details; shown on the post after approval.
+  website_public_note:cleanPublicNote(r.notes)};
 
  const contact=await findOrCreateContact(r.name,mobile,r.broker?'Broker':'Buyer',wishlist,email);
  // An existing contact gets this request as their current wishlist (and goes back to Pending for review).

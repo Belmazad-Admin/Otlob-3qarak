@@ -6,7 +6,7 @@ import type {Demand} from '../data';
 export const WISHLIST_SOURCE = 'Buyer Wishlist Form';
 // Team-controlled fields (created by scripts/hubspot-setup.mjs). Only "approved" requests are public;
 // website_public_* values, when filled in by the team, replace the automatic mapping below.
-export const LISTING_PROPERTIES = ['website_listing_status','website_listing_comment','website_listing_reviewed_by','website_listing_reviewed_at','website_public_type','website_public_locations','website_public_size_min','website_public_size_max','website_public_budget_min','website_public_budget_max','website_public_features'] as const;
+export const LISTING_PROPERTIES = ['website_listing_status','website_listing_comment','website_listing_reviewed_by','website_listing_reviewed_at','website_public_type','website_public_locations','website_public_size_min','website_public_size_max','website_public_budget_min','website_public_budget_max','website_public_features','website_public_note'] as const;
 export const CONTACT_PROPERTIES = ['property_type','property_subtype','preferred_locations','secondary_preferred_locations','budget__maximum_','additional_requirments','user_type','createdate','lastmodifieddate','website_request_source',...LISTING_PROPERTIES] as const;
 export type WishlistContact = {id:string;properties:Partial<Record<typeof CONTACT_PROPERTIES[number],string|null>>};
 export type ListingStatus = 'pending'|'approved'|'changes_requested'|'rejected';
@@ -120,6 +120,17 @@ export async function toDemand(c:WishlistContact,salt:string):Promise<Demand>{
  return applyOverrides(auto,c);
 }
 
+// The buyer's own description (website_public_note, never the staff note additional_requirments),
+// with phone numbers, e-mails and links removed so contact details can't leak onto a public post.
+export const PUBLIC_NOTE_MAX=700;
+export function cleanPublicNote(v?:string|null){
+ if(!v)return '';
+ return v.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-0x6F0))
+  .replace(/\S+@\S+/g,'').replace(/\b(?:https?:\/\/|www\.)\S+/gi,'')
+  .replace(/\+?\d(?:[\s().-]*\d){6,}/g,'') // 7+ digits in a row (phone numbers); prices are written as e.g. "5 million"
+  .replace(/[ \t]+/g,' ').replace(/\s*\n\s*/g,'\n').replace(/\n{3,}/g,'\n\n').trim().slice(0,PUBLIC_NOTE_MAX);
+}
+
 // Team edits from the admin (website_public_*) win over the automatic mapping, field by field.
 const list=(v?:string|null)=>v?v.split(';').map(s=>s.trim()).filter(Boolean):[];
 const numberOr=(v:string|null|undefined)=>v!=null&&v!==''&&Number.isFinite(Number(v))?Number(v):null;
@@ -132,5 +143,6 @@ export function applyOverrides(d:Demand,c:WishlistContact):Demand{
  if(sMin!=null||sMax!=null){out.sizeMin=sMin??sMax!;out.sizeMax=sMax??sMin!;}
  const bMin=numberOr(p.website_public_budget_min),bMax=numberOr(p.website_public_budget_max);
  if(bMin!=null||bMax!=null){out.min=bMin??bMax!;out.max=bMax??bMin!;out.approx=true;}
+ out.note=cleanPublicNote(p.website_public_note);
  return out;
 }
